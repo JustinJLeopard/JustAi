@@ -167,7 +167,7 @@ Fresh editable install:
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 

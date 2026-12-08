@@ -87,7 +87,7 @@ class DocumentationTests(unittest.TestCase):
     def test_readme_documents_editable_install(self):
         content = (JUSTAI_ROOT / "README.md").read_text()
         self.assertIn("## Install", content)
-        self.assertIn("pip install -e .", content)
+        self.assertIn('python -m pip install -e ".[dev]"', content)
 
     def test_readme_has_quick_start(self):
         content = (JUSTAI_ROOT / "README.md").read_text()
