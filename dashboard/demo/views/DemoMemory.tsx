@@ -203,13 +203,10 @@ export function DemoMemory({ state }: DemoMemoryProps) {
       <div
         role="region"
         aria-label="Memory entries"
-        tabIndex={0}
         style={{
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--sp-2)',
-          maxHeight: 480,
-          overflowY: 'auto',
         }}
       >
         {visibleCount === 0 ? (

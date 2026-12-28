@@ -189,7 +189,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
             fontSize: 12, color: 'var(--text-muted)',
             marginTop: 5, fontWeight: 300,
           }}>
-            Cost, latency, and quality metrics from LangFuse traces
+            Sample cost, latency and quality
           </p>
         </div>
         <div style={{ display: 'flex', gap: 'var(--sp-2, 8px)' }}>
