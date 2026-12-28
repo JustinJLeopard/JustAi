@@ -56,7 +56,7 @@ function EventRow({ event }: { event: DemoEvent }) {
           textAlign: 'right',
         }}
       >
-        {event.time.toFixed(0)}s
+        {event.time.toFixed(1)}s
       </span>
 
       {/* Type badge */}
@@ -98,11 +98,6 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
   const isRunning = state.phase !== 'idle' && state.phase !== 'complete'
   const isDone = state.phase === 'complete'
   const progressPct = (state.completedCount / 8) * 100
-
-  // Format elapsed time
-  const minutes = Math.floor(state.elapsed / 60)
-  const seconds = Math.floor(state.elapsed % 60)
-  const elapsedStr = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
 
   // Reverse events for newest-first display
   const reversedEvents = [...state.events].reverse()
@@ -321,7 +316,7 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
                 fontSize: 11,
               }}
             >
-              {elapsedStr}
+              {state.elapsed.toFixed(1)}s
             </span>
           </span>
         </div>

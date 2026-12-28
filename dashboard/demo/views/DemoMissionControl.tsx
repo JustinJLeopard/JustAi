@@ -191,23 +191,11 @@ function ControlPlaneStageDot({
 // Illustrative rows only: nothing is probed, so no health is shown.
 function ServiceRow({ name, detail }: { name: string; detail: string }) {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: '8px minmax(0, 1fr) auto auto',
-      gap: 'var(--sp-3)',
-      alignItems: 'center',
-      padding: '10px 0',
-      borderBottom: '1px solid var(--border-subtle)',
-      cursor: 'default',
-    }}>
-      <div style={{
-        width: 7, height: 7, borderRadius: '50%',
-        background: 'var(--text-dim)',
-        flexShrink: 0,
-      }} />
-      <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-secondary)' }}>{name}</span>
-      <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{detail}</span>
-      <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)', textAlign: 'right', minWidth: 44 }}>sample</span>
+    <div className="demo-service-row">
+      <span className="demo-service-dot" aria-hidden />
+      <span className="demo-service-name">{name}</span>
+      <span className="demo-service-address">{detail}</span>
+      <span className="demo-service-sample">sample</span>
     </div>
   )
 }
@@ -568,7 +556,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               ${state.totalCost.toFixed(2)}
             </span>
             <span style={{ fontWeight: 300, color: 'var(--text-muted)', fontSize: 11, textAlign: 'right' }}>
-              {state.elapsed > 0 ? `${state.elapsed.toFixed(0)}s` : '--'}
+              {state.elapsed > 0 ? `${state.elapsed.toFixed(1)}s` : '--'}
             </span>
           </div>
           </div>
