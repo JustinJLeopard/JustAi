@@ -246,33 +246,33 @@ export const TIMELINE: TimelineEntry[] = [
     ],
   },
   {
-    time: 1,
+    time: 0.3,
     actions: [
       { type: 'set_pipeline', stage: 'intent', status: 'done' },
       { type: 'set_pipeline', stage: 'plan', status: 'active' },
-      { type: 'add_event', event: { time: 1, type: 'pipeline', detail: 'Intent classified: BUILD — confidence 0.96' } },
+      { type: 'add_event', event: { time: 0.3, type: 'pipeline', detail: 'Intent classified: BUILD — confidence 0.96' } },
     ],
   },
   {
-    time: 2,
+    time: 0.6,
     actions: [
       { type: 'set_pipeline', stage: 'plan', status: 'done' },
       { type: 'set_pipeline', stage: 'execute', status: 'active' },
       { type: 'set_phase', phase: 'executing' },
-      { type: 'add_event', event: { time: 2, type: 'pipeline', detail: 'Plan decomposed: 8 tasks, 3 agents allocated' } },
+      { type: 'add_event', event: { time: 0.6, type: 'pipeline', detail: 'Plan decomposed: 8 tasks, 3 agents allocated' } },
     ],
   },
 
-  // 3-8s — Task 1 (schema) by orchestrator
+  // 0.7-8s — Task 1 (schema) by orchestrator; visible work must begin within 2s
   {
-    time: 3,
+    time: 0.7,
     actions: [
       { type: 'claim_task', taskId: 'task-1', agentId: 'agent-orchestrator' },
-      { type: 'add_event', event: { time: 3, type: 'task', detail: 'Task 1 claimed by orchestrator-planner — schema design' } },
+      { type: 'add_event', event: { time: 0.7, type: 'task', detail: 'Task 1 claimed by orchestrator-planner — schema design' } },
     ],
   },
   {
-    time: 3.5,
+    time: 0.8,
     actions: [
       { type: 'start_task', taskId: 'task-1' },
     ],
@@ -500,7 +500,7 @@ export const COST_SERIES: CostDataPoint[] = [
 // ── Latency Series (for charts) ──────────────────────────────────────────────
 
 export const LATENCY_SERIES: LatencyDataPoint[] = [
-  { time: 8,  latency: 5.0,  label: 'T1: Schema' },
+  { time: 8,  latency: 7.3,  label: 'T1: Schema' },
   { time: 14, latency: 5.5,  label: 'T2: Ingestion API' },
   { time: 16, latency: 7.0,  label: 'T3: Segmentation' },
   { time: 32, latency: 15.5, label: 'T4: Dashboard (escalated)' },

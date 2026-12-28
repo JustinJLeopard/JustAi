@@ -76,7 +76,7 @@ function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
       }}
     >
       {/* Status dot + badges */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-2)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--sp-2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <div style={{
             width: 6,
@@ -120,7 +120,7 @@ function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
               padding: '1px 5px',
               borderRadius: 'var(--r-sm)',
               background: 'rgba(168, 85, 247, 0.15)',
-              color: '#a855f7',
+              color: 'var(--violet-400)',
               border: '1px solid rgba(168, 85, 247, 0.3)',
               textTransform: 'uppercase' as const,
               letterSpacing: '0.5px',
@@ -158,7 +158,7 @@ function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
       }}>
         {task.agent && <span>{task.agent}</span>}
         {task.model && (
-          <span style={{ opacity: 0.7 }}>{task.model}</span>
+          <span>{task.model}</span>
         )}
         {task.cost > 0 && (
           <span style={{ marginLeft: 'auto', color: 'var(--emerald-400)' }}>
@@ -178,7 +178,7 @@ function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
             fontFamily: 'var(--font-mono)',
           }}>
             <span>Steps</span>
-            <span>{task.stepsDone}/{task.steps}</span>
+            <span>{Math.floor(task.stepsDone)}/{task.steps}</span>
           </div>
           <div style={{
             height: 3,
@@ -231,16 +231,14 @@ interface KanbanColumnProps {
 
 function KanbanColumn({ label, color, tasks, onTaskClick }: KanbanColumnProps) {
   return (
-    <div style={{
+    <div className="demo-kanban-column" style={{
       display: 'flex',
       flexDirection: 'column' as const,
       gap: 'var(--sp-2)',
-      minWidth: '220px',
-      flex: '1 1 220px',
       background: 'var(--bg-surface)',
       border: '1px solid var(--border-subtle)',
       borderRadius: 'var(--r-lg)',
-      padding: 'var(--sp-4)',
+      padding: 'var(--sp-3)',
     }}>
       {/* Column header */}
       <div style={{
@@ -324,9 +322,9 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
         top: 0,
         right: 0,
         bottom: 0,
-        width: 360,
+        width: 'min(360px, 100%)',
         flexShrink: 0,
-        background: 'var(--bg-surface)',
+        background: 'var(--bg-solid)',
         borderLeft: '1px solid var(--border-subtle)',
         overflow: 'auto',
         padding: 'var(--sp-6)',
@@ -348,6 +346,7 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
         </h2>
         <button
           onClick={onClose}
+          aria-label="Close Task Detail"
           style={{
             marginLeft: 'auto',
             background: 'none',
@@ -370,7 +369,7 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
           { label: 'Status', value: task.status.replace('_', ' '), color: statusColor },
           { label: 'Agent', value: task.agent || '\u2014' },
           { label: 'Model', value: task.model || '\u2014' },
-          { label: 'Steps', value: `${task.stepsDone} / ${task.steps}` },
+          { label: 'Steps', value: `${Math.floor(task.stepsDone)} / ${task.steps}` },
           { label: 'Cost', value: task.cost > 0 ? `$${task.cost.toFixed(4)}` : '\u2014' },
         ].map(({ label, value, color }) => (
           <div key={label}>
@@ -407,7 +406,7 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
             }}>
               Flags
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {task.escalated && (
                 <span style={{
                   fontSize: 10,
@@ -428,7 +427,7 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
                   padding: '2px 8px',
                   borderRadius: 'var(--r-sm)',
                   background: 'rgba(168, 85, 247, 0.15)',
-                  color: '#a855f7',
+                  color: 'var(--violet-400)',
                   border: '1px solid rgba(168, 85, 247, 0.3)',
                 }}>
                   Trajectory Learning
@@ -544,13 +543,7 @@ export function DemoTaskBoard({ state }: DemoTaskBoardProps) {
         </div>
 
         {/* Kanban board */}
-        <div style={{
-          display: 'flex',
-          gap: 'var(--sp-4)',
-          overflowX: 'auto' as const,
-          paddingBottom: 'var(--sp-2)',
-          alignItems: 'flex-start',
-        }}>
+        <div className="demo-kanban demo-scroll-x" role="region" aria-label="Task Board columns" tabIndex={0}>
           {COLUMNS.map(col => (
             <KanbanColumn
               key={col.key}

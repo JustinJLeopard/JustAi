@@ -142,10 +142,10 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: 'calc(100vh - 120px)' }}>
+    <div className="demo-trajectories">
 
       {/* ── Header + Mode Tabs ──────────────────────────────────────────── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <div style={{ fontSize: 22, fontWeight: 200, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>
             Trajectories
@@ -170,13 +170,12 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
       </div>
 
       {/* ── Main Layout ─────────────────────────────────────────────────── */}
-      <div style={{ flex: 1, display: 'flex', gap: 16, overflow: 'hidden' }}>
+      <div className="demo-trajectory-split">
 
         {/* ── Left Panel — File List ────────────────────────────────────── */}
-        <div style={{
-          width: 350, flexShrink: 0,
+        <div className="demo-trajectory-list" style={{
           background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--r-md)', overflow: 'auto',
+          borderRadius: 'var(--r-md)',
         }}>
           <div style={{
             padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)',
@@ -207,8 +206,8 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
                   textAlign: 'left',
                   padding: '10px 16px',
                   background: active ? 'var(--bg-elevated)' : 'transparent',
-                  borderLeft: active ? '2px solid var(--rose-500)' : '2px solid transparent',
                   border: 'none', borderBottom: '1px solid var(--border-subtle)',
+                  borderLeft: active ? '2px solid var(--rose-500)' : '2px solid transparent',
                   cursor: 'pointer', transition: 'background var(--t-fast)',
                 }}
                 onMouseEnter={e => { if (!active) (e.currentTarget).style.background = 'var(--bg-hover)' }}
@@ -242,7 +241,7 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
         </div>
 
         {/* ── Right Panel — Content Area ────────────────────────────────── */}
-        <div style={{ flex: 1, overflow: 'auto' }}>
+        <div className="demo-trajectory-content">
           {mode === 'post-mortem' && (
             <PostMortemPanel task={selectedTask} elapsed={state.elapsed} />
           )}
@@ -376,7 +375,7 @@ function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: nu
                 {/* Command text */}
                 <span style={{
                   fontSize: 12, color: 'var(--text-secondary)',
-                  flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
+                  flex: 1, minWidth: 0, overflowWrap: 'anywhere' as const,
                   fontFamily: 'var(--font-mono)',
                 }}>
                   {command}
@@ -399,7 +398,7 @@ function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: nu
                 }}>
                   <pre style={{
                     margin: 0, padding: '8px 10px', borderRadius: 'var(--r-sm)',
-                    background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-code)', border: '1px solid var(--border-subtle)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11, lineHeight: 1.5, color: 'var(--text-secondary)',
                     whiteSpace: 'pre-wrap', wordBreak: 'break-word',
@@ -440,7 +439,7 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
             {/* Pattern Name */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
               <span style={{
                 fontSize: 14, fontWeight: 400, color: 'var(--text-primary)',
               }}>
@@ -450,7 +449,7 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
                 fontSize: 10, fontWeight: 600, padding: '2px 8px',
                 borderRadius: 'var(--r-sm)',
                 background: 'rgba(168, 85, 247, 0.12)',
-                color: 'rgba(168, 85, 247, 0.9)',
+                color: 'var(--violet-400)',
               }}>
                 92% confidence
               </span>
@@ -522,7 +521,7 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
             <MetaTag label="Trajectories Matched" value="3" />
             <MetaTag label="Steps Saved" value="6" color="var(--emerald-400)" />
             <MetaTag label="Cost Saved" value="$0.12" color="var(--gold-300)" />
-            <MetaTag label="Pattern Confidence" value="92%" color="rgba(168, 85, 247, 0.9)" />
+            <MetaTag label="Pattern Confidence" value="92%" color="var(--violet-400)" />
           </div>
         </div>
       </div>
@@ -596,7 +595,7 @@ function AuditPanel({ task }: { task: DemoTask | null }) {
 
         {/* Header row */}
         <div style={{
-          display: 'grid', gridTemplateColumns: '200px 1fr',
+          display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
           padding: '8px 0', borderBottom: '1px solid var(--border-subtle)',
           fontSize: 9, fontWeight: 600, color: 'var(--text-dim)',
           textTransform: 'uppercase' as const, letterSpacing: '0.8px',
@@ -608,9 +607,9 @@ function AuditPanel({ task }: { task: DemoTask | null }) {
         {/* Data rows */}
         {auditRows.map((row, i) => (
           <div key={i} style={{
-            display: 'grid', gridTemplateColumns: '200px 1fr',
+            display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
             padding: '10px 0',
-            borderBottom: i < auditRows.length - 1 ? '1px solid rgba(255,255,255,0.02)' : 'none',
+            borderBottom: i < auditRows.length - 1 ? '1px solid var(--border-subtle)' : 'none',
             fontSize: 12, fontWeight: 300,
           }}>
             <span style={{ color: 'var(--text-muted)' }}>{row.label}</span>

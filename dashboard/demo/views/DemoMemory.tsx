@@ -17,11 +17,11 @@ export interface DemoMemoryProps {
 // ── Category -> badge color mapping ─────────────────────────────────────────
 
 const categoryColors: Record<string, { bg: string; fg: string }> = {
-  architecture:   { bg: 'rgba(59,130,246,0.12)',  fg: '#60a5fa'  },  // blue
-  routing:        { bg: 'rgba(139,92,246,0.12)',   fg: '#a78bfa'  },  // purple
-  testing:        { bg: 'rgba(16,185,129,0.12)',   fg: '#34d399'  },  // green
-  learning:       { bg: 'rgba(245,158,11,0.12)',   fg: '#fbbf24'  },  // amber
-  infrastructure: { bg: 'rgba(100,116,139,0.12)',  fg: '#94a3b8'  },  // gray
+  architecture:   { bg: 'rgba(59,130,246,0.12)',  fg: 'var(--blue-400)'  },  // blue
+  routing:        { bg: 'rgba(139,92,246,0.12)',   fg: 'var(--violet-400)'  },  // purple
+  testing:        { bg: 'rgba(16,185,129,0.12)',   fg: 'var(--emerald-400)'  },  // green
+  learning:       { bg: 'rgba(245,158,11,0.12)',   fg: 'var(--gold-400)'  },  // amber
+  infrastructure: { bg: 'rgba(100,116,139,0.12)',  fg: 'var(--text-secondary)'  },  // gray
 }
 
 function getCategoryColor(category: string) {
@@ -52,6 +52,7 @@ function MemoryEntryCard({
       <div
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 'var(--sp-2)',
           marginBottom: 'var(--sp-2)',
@@ -64,10 +65,9 @@ function MemoryEntryCard({
             fontSize: 12,
             fontWeight: 400,
             color: 'var(--text-primary)',
-            flex: 1,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            flex: '1 1 180px',
+            minWidth: 0,
+            overflowWrap: 'anywhere',
           }}
         >
           {entry.key}
@@ -169,8 +169,10 @@ export function DemoMemory({ state }: DemoMemoryProps) {
           type="text"
           placeholder="Search memories..."
           readOnly
+          aria-label="Search memories"
           style={{
             flex: 1,
+            minWidth: 0,
             padding: '8px 14px',
             fontSize: 13,
             fontFamily: 'var(--font-sans)',
@@ -178,9 +180,7 @@ export function DemoMemory({ state }: DemoMemoryProps) {
             border: '1px solid var(--border-default)',
             borderRadius: 'var(--r-sm)',
             color: 'var(--text-primary)',
-            outline: 'none',
             cursor: 'default',
-            opacity: 0.6,
           }}
         />
         <div
@@ -192,7 +192,6 @@ export function DemoMemory({ state }: DemoMemoryProps) {
             color: 'var(--rose-400)',
             border: '1px solid rgba(244,63,94,0.2)',
             borderRadius: 'var(--r-sm)',
-            opacity: 0.5,
             cursor: 'default',
           }}
         >
@@ -202,6 +201,9 @@ export function DemoMemory({ state }: DemoMemoryProps) {
 
       {/* ── Memory Entries List ──────────────────────────────────────────── */}
       <div
+        role="region"
+        aria-label="Memory entries"
+        tabIndex={0}
         style={{
           display: 'flex',
           flexDirection: 'column',

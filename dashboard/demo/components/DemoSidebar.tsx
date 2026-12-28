@@ -53,6 +53,8 @@ const NAV_GROUPS: NavGroup[] = [
 
 // ── Theme toggle (self-contained, matches real ThemeToggle) ─────────────────
 
+export const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items)
+
 type Theme = 'dark' | 'light'
 
 function useDemoTheme() {
@@ -82,27 +84,20 @@ export interface DemoSidebarProps {
   activeView: DemoView
   onNavigate: (view: DemoView) => void
   counts?: Partial<Record<DemoView, number>>
+  /** Phone widths only: whether the folded navigation is expanded. */
+  open?: boolean
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
 
-export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps) {
+export function DemoSidebar({ activeView, onNavigate, counts, open = false }: DemoSidebarProps) {
   const { theme, toggle } = useDemoTheme()
 
   return (
     <aside
-      style={{
-        width: 232,
-        minWidth: 232,
-        maxWidth: 232,
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--bg-surface)',
-        borderRight: '1px solid var(--border-subtle)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
+      id="demo-navigation"
+      className="demo-sidebar"
+      data-open={open}
     >
       {/* Neutral gradient overlay -- white at top, fading to transparent */}
       <div
@@ -186,9 +181,8 @@ export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps
 
       {/* Nav groups */}
       <nav
+        aria-label="Demo views"
         style={{
-          flex: 1,
-          overflowY: 'auto',
           padding: '4px 0',
           position: 'relative',
           zIndex: 1,
@@ -219,6 +213,7 @@ export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps
                 <button
                   key={item.view}
                   data-active={isActive ? 'true' : 'false'}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigate(item.view)}
                   style={{
                     display: 'flex',
@@ -236,8 +231,8 @@ export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps
                     borderBottom: isActive ? '1px solid rgba(244,63,94,0.07)' : '1px solid transparent',
                     cursor: 'pointer',
                     fontSize: 13,
-                    fontWeight: 300,
-                    color: isActive ? '#fce7f3' : 'var(--text-tertiary)',
+                    fontWeight: 400,
+                    color: isActive ? 'var(--nav-active)' : 'var(--text-tertiary)',
                     textAlign: 'left',
                     boxShadow: isActive ? '2px 0 8px rgba(244,63,94,0.12) inset' : 'none',
                     transition: 'background 0.15s, color 0.15s, border-color 0.15s',
@@ -248,8 +243,7 @@ export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps
                     aria-hidden
                     style={{
                       fontSize: 11,
-                      opacity: isActive ? 1 : 0.5,
-                      color: isActive ? 'rgba(244,63,94,0.8)' : 'inherit',
+                      color: isActive ? 'var(--rose-400)' : 'inherit',
                       textShadow: isActive ? '0 0 6px rgba(244,63,94,0.5)' : 'none',
                       flexShrink: 0,
                     }}
@@ -266,10 +260,10 @@ export function DemoSidebar({ activeView, onNavigate, counts }: DemoSidebarProps
                       style={{
                         fontFamily: 'monospace',
                         fontSize: 11,
-                        color: isActive ? 'rgba(244,63,94,0.8)' : 'var(--text-dim)',
+                        color: isActive ? 'var(--rose-400)' : 'var(--text-dim)',
                         background: isActive
                           ? 'rgba(244,63,94,0.1)'
-                          : 'rgba(255,255,255,0.04)',
+                          : 'var(--bg-card)',
                         padding: '1px 5px',
                         borderRadius: 4,
                         lineHeight: '16px',
