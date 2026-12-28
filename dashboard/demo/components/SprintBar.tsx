@@ -7,6 +7,7 @@
  * Uses the same Midnight Rose design tokens as the rest of the dashboard.
  */
 
+import type { ReactNode } from 'react'
 import type { SimulationState, SpeedMultiplier } from '../data/types'
 import { SPRINT_GOAL } from '../data/sprint-timeline'
 
@@ -23,11 +24,13 @@ export interface SprintBarProps {
   onPause: () => void
   onSetSpeed: (s: SpeedMultiplier) => void
   onReplay: () => void
+  leading?: ReactNode
+  trailing?: ReactNode
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
 
-export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: SprintBarProps) {
+export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leading, trailing }: SprintBarProps) {
   const { completedCount, paused, speed, phase } = state
   const isComplete = phase === 'complete'
   const isIdle = phase === 'idle'
@@ -35,7 +38,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
   const progress = completedCount / TOTAL_TASKS
 
   // Accent color shifts to emerald when sprint is complete
-  const accentColor = isComplete ? '#10b981' : 'rgba(244,63,94,0.8)'
+  const accentColor = isComplete ? 'var(--emerald-400)' : 'var(--rose-400)'
   const accentBg = isComplete ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.1)'
   const accentBorder = isComplete ? 'rgba(16,185,129,0.3)' : 'rgba(244,63,94,0.3)'
   const progressBarColor = isComplete ? '#10b981' : '#f43f5e'
@@ -46,17 +49,9 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
   return (
     <div
       className="demo-sprint-bar"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        padding: '8px 20px',
-        background: 'linear-gradient(90deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
-        borderBottom: '1px solid var(--border-subtle)',
-        minHeight: 44,
-        position: 'relative',
-      }}
     >
+      {leading}
+
       {/* "Demo" badge */}
       <span
         style={{
@@ -78,17 +73,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
 
       {/* Sprint goal text */}
       <span
-        style={{
-          fontSize: 12,
-          fontWeight: 300,
-          color: 'var(--text-secondary)',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          flex: 1,
-          minWidth: 0,
-        }}
-        title={SPRINT_GOAL}
+        className="demo-sprint-goal"
       >
         {SPRINT_GOAL}
       </span>
@@ -103,10 +88,11 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
         }}
       >
         <div
+          className="demo-progress-track"
           style={{
             width: 120,
             height: 4,
-            background: 'rgba(255,255,255,0.06)',
+            background: 'var(--bg-track)',
             borderRadius: 2,
             overflow: 'hidden',
             position: 'relative',
@@ -140,6 +126,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
 
       {/* Divider */}
       <div
+        className="demo-sprint-divider"
         style={{
           width: 1,
           height: 20,
@@ -164,6 +151,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
               key={s}
               onClick={() => onSetSpeed(s)}
               aria-label={`Set speed to ${s}x`}
+              aria-pressed={isActiveSpeed}
               style={{
                 fontSize: 11,
                 fontFamily: 'monospace',
@@ -172,7 +160,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
                 background: isActiveSpeed ? accentBg : 'transparent',
                 border: isActiveSpeed ? `1px solid ${accentBorder}` : '1px solid transparent',
                 borderRadius: 4,
-                padding: '2px 6px',
+                padding: '4px 6px',
                 cursor: 'pointer',
                 lineHeight: '16px',
                 transition: 'all 0.15s',
@@ -195,7 +183,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
             gap: 4,
             fontSize: 11,
             fontWeight: 500,
-            color: '#10b981',
+            color: 'var(--emerald-400)',
             background: 'rgba(16,185,129,0.1)',
             border: '1px solid rgba(16,185,129,0.3)',
             borderRadius: 6,
@@ -231,6 +219,8 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay }: Spri
           {isRunning ? '\u23F8' : '\u25B6'}
         </button>
       )}
+
+      {trailing}
     </div>
   )
 }

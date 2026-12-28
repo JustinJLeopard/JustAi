@@ -188,28 +188,14 @@ function ControlPlaneStageDot({
 
 // ── Service Row ─────────────────────────────────────────────────────────────
 
-function ServiceRow({ name, detail, ping }: { name: string; detail: string; ping: string }) {
-  const dotColor = 'var(--emerald-500)'
-  const dotShadow = '0 0 6px var(--emerald-glow)'
-
+// Illustrative rows only: nothing is probed, so no health is shown.
+function ServiceRow({ name, detail }: { name: string; detail: string }) {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: '8px 1fr auto auto',
-      gap: 'var(--sp-3)',
-      alignItems: 'center',
-      padding: '10px 0',
-      borderBottom: '1px solid var(--border-subtle)',
-      cursor: 'default',
-    }}>
-      <div style={{
-        width: 7, height: 7, borderRadius: '50%',
-        background: dotColor, boxShadow: dotShadow,
-        flexShrink: 0,
-      }} />
-      <span style={{ fontSize: 13, fontWeight: 300, color: '#cbd5e1' }}>{name}</span>
-      <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{detail}</span>
-      <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)', textAlign: 'right', minWidth: 44 }}>{ping}</span>
+    <div className="demo-service-row">
+      <span className="demo-service-dot" aria-hidden />
+      <span className="demo-service-name">{name}</span>
+      <span className="demo-service-address">{detail}</span>
+      <span className="demo-service-sample">sample</span>
     </div>
   )
 }
@@ -261,7 +247,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
 
       {/* ── Page Header ─────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-3)', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 200, color: 'var(--text-primary)', letterSpacing: '0.3px', margin: 0 }}>
             Mission Control
@@ -273,8 +259,9 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               animation: 'pulse-live 2s ease-in-out infinite',
               flexShrink: 0,
             }} />
+            <span>Scripted walkthrough</span>
             <span>
-              Live · {activeAgents.length} agent{activeAgents.length !== 1 ? 's' : ''} active
+              · {activeAgents.length} agent{activeAgents.length !== 1 ? 's' : ''} active
             </span>
           </div>
         </div>
@@ -305,7 +292,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
       </div>
 
       {/* ── Metrics Grid (5 columns) ────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 'var(--sp-3)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 'var(--sp-3)' }}>
         <StatCard
           label="Active Runs"
           value={String(activeRuns)}
@@ -348,7 +335,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
 
       {/* ── Active Control Plane Panel ───────────────────────────────────── */}
       <div className="panel panel-pad">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--sp-4)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--sp-4)' }}>
           <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-secondary)', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
             Active Control Plane
           </span>
@@ -372,23 +359,15 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
         </div>
 
         {/* Control-plane stages (horizontal) */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 0,
-          padding: 'var(--sp-5) 0',
-          position: 'relative',
-        }}>
+        <div className="demo-stages">
           {controlPlaneStages.map((stage, i) => (
-            <div key={stage.key} style={{ display: 'flex', alignItems: 'center' }}>
+            <div key={stage.key} className="demo-stage">
               <ControlPlaneStageDot
                 name={stage.name}
                 status={state.pipeline[stage.key]}
               />
               {i < controlPlaneStages.length - 1 && (
-                <div style={{
-                  width: 48,
+                <div className="demo-stage-line" style={{
                   height: 1,
                   background:
                     state.pipeline[controlPlaneStages[i + 1].key] !== 'idle'
@@ -476,7 +455,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
             </div>
 
             {/* Progress bar */}
-            <div style={{ marginTop: 'var(--sp-3)', height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.04)', overflow: 'hidden' }}>
+            <div style={{ marginTop: 'var(--sp-3)', height: 3, borderRadius: 2, background: 'var(--bg-track)', overflow: 'hidden' }}>
               <div style={{
                 height: '100%',
                 borderRadius: 2,
@@ -504,17 +483,17 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
       </div>
 
       {/* ── Services + Recent Runs (2 columns) ───────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--sp-3)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 'var(--sp-3)' }}>
 
         {/* Services */}
         <div className="panel panel-pad">
           <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-secondary)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 'var(--sp-4)' }}>
             Services
           </div>
-          <ServiceRow name="Control-plane API" detail="localhost:3000" ping="ok" />
-          <ServiceRow name="LiteLLM" detail="localhost:4000" ping="ok" />
-          <ServiceRow name="orchestrator-flow MCP" detail="localhost:3100" ping="ok" />
-          <ServiceRow name="LangFuse" detail="localhost:3010" ping="ok" />
+          <ServiceRow name="Control-plane API" detail="localhost:3000" />
+          <ServiceRow name="LiteLLM" detail="localhost:4000" />
+          <ServiceRow name="orchestrator-flow MCP" detail="localhost:3100" />
+          <ServiceRow name="LangFuse" detail="localhost:3010" />
         </div>
 
         {/* Recent Runs */}
@@ -523,10 +502,12 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
             Recent Runs
           </div>
 
+          <div className="demo-scroll-x" role="region" aria-label="Recent Runs" tabIndex={0}>
+          <div style={{ minWidth: 430 }}>
           {/* Table header */}
           <div style={{
             display: 'grid',
-            gridTemplateColumns: '8px 1fr 72px 56px 56px 56px',
+            gridTemplateColumns: '8px minmax(0, 1fr) 100px 46px 46px 46px',
             gap: 'var(--sp-3)',
             paddingBottom: 'var(--sp-2)',
             borderBottom: '1px solid var(--border-default)',
@@ -534,7 +515,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
           }}>
             {['', 'Goal', 'Model', 'Tasks', 'Cost', 'Time'].map((h, i) => (
               <span key={i} style={{
-                fontSize: 9, fontWeight: 500,
+                fontSize: 10, fontWeight: 500,
                 color: 'var(--text-dim)',
                 textTransform: 'uppercase',
                 letterSpacing: '1.5px',
@@ -548,11 +529,11 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
           {/* Single run row: current sprint */}
           <div style={{
             display: 'grid',
-            gridTemplateColumns: '8px 1fr 72px 56px 56px 56px',
+            gridTemplateColumns: '8px minmax(0, 1fr) 100px 46px 46px 46px',
             gap: 'var(--sp-3)',
             alignItems: 'center',
             padding: '9px 0',
-            borderBottom: '1px solid rgba(255,255,255,0.02)',
+            borderBottom: '1px solid var(--border-subtle)',
             fontSize: 12,
             cursor: 'pointer',
             transition: 'background var(--t-fast)',
@@ -562,7 +543,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               background: activeRuns > 0 ? 'var(--rose-400)' : 'var(--emerald-500)',
               animation: activeRuns > 0 ? 'pulse-live 2s ease-in-out infinite' : undefined,
             }} />
-            <span style={{ fontWeight: 300, color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ fontWeight: 400, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Sprint 4 Demo Run
             </span>
             <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
@@ -575,8 +556,10 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               ${state.totalCost.toFixed(2)}
             </span>
             <span style={{ fontWeight: 300, color: 'var(--text-muted)', fontSize: 11, textAlign: 'right' }}>
-              {state.elapsed > 0 ? `${state.elapsed.toFixed(0)}s` : '--'}
+              {state.elapsed > 0 ? `${state.elapsed.toFixed(1)}s` : '--'}
             </span>
+          </div>
+          </div>
           </div>
         </div>
       </div>

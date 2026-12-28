@@ -78,7 +78,7 @@ function ChartTooltip({ active, payload, label }: any) {
         <div key={p.dataKey || p.name} style={{
           display: 'flex', gap: 8, justifyContent: 'space-between',
         }}>
-          <span style={{ color: p.color || p.fill }}>{p.name}</span>
+          <span style={{ color: 'var(--text-secondary)' }}>{p.name}</span>
           <span style={{
             fontFamily: 'var(--font-mono, monospace)',
             fontVariantNumeric: 'tabular-nums',
@@ -176,7 +176,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6, 24px)' }}>
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 style={{
             fontSize: 22, fontWeight: 200,
@@ -189,7 +189,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
             fontSize: 12, color: 'var(--text-muted)',
             marginTop: 5, fontWeight: 300,
           }}>
-            Cost, latency, and quality metrics from LangFuse traces
+            Sample cost, latency and quality
           </p>
         </div>
         <div style={{ display: 'flex', gap: 'var(--sp-2, 8px)' }}>
@@ -223,7 +223,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
       {/* ── Three main panels (Cost / Latency / Quality) ─────────────── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: '1fr 1fr 1fr',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
         gap: 'var(--sp-4, 16px)',
       }}>
 
@@ -424,10 +424,10 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                   width: `${successRate}%`,
                   borderRadius: 6,
                   background: successRate >= 80
-                    ? 'linear-gradient(90deg, rgba(52,211,153,0.3), rgba(52,211,153,0.6))'
+                    ? 'linear-gradient(90deg, rgba(52,211,153,0.2), rgba(52,211,153,0.4))'
                     : successRate >= 50
-                      ? 'linear-gradient(90deg, rgba(245,158,11,0.3), rgba(245,158,11,0.6))'
-                      : 'linear-gradient(90deg, rgba(239,68,68,0.3), rgba(239,68,68,0.6))',
+                      ? 'linear-gradient(90deg, rgba(245,158,11,0.2), rgba(245,158,11,0.4))'
+                      : 'linear-gradient(90deg, rgba(239,68,68,0.2), rgba(239,68,68,0.4))',
                   transition: 'width 0.5s ease',
                   display: 'flex',
                   alignItems: 'center',
@@ -462,7 +462,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                           : task.status === 'in_progress'
                             ? 'var(--amber-500, #f59e0b)'
                             : 'var(--bg-elevated, rgba(255,255,255,0.06))',
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      border: '1px solid var(--text-dim)',
                       transition: 'background 0.3s ease',
                     }}
                   />
@@ -476,22 +476,22 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                 <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{
                     width: 6, height: 6, borderRadius: '50%',
-                    background: '#34d399', display: 'inline-block',
+                    background: 'var(--emerald-400)', display: 'inline-block',
                   }} />
                   done
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{
                     width: 6, height: 6, borderRadius: '50%',
-                    background: '#f59e0b', display: 'inline-block',
+                    background: 'var(--amber-500)', display: 'inline-block',
                   }} />
                   running
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{
                     width: 6, height: 6, borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.06)', display: 'inline-block',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: 'var(--bg-elevated)', display: 'inline-block',
+                    border: '1px solid var(--text-dim)',
                   }} />
                   pending
                 </span>

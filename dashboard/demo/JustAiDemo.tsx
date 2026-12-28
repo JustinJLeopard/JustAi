@@ -11,11 +11,11 @@
  *   - Main area: active view component with fadeIn on view change
  */
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 
 import type { DemoView } from './data/types'
 import { useSimulation } from './hooks/useSimulation'
-import { DemoSidebar } from './components/DemoSidebar'
+import { DemoSidebar, NAV_ITEMS } from './components/DemoSidebar'
 import { SprintBar } from './components/SprintBar'
 
 import { DemoMissionControl } from './views/DemoMissionControl'
@@ -38,6 +38,20 @@ export default function JustAiDemo() {
 
   const { state, controls } = useSimulation()
   const [activeView, setActiveView] = useState<DemoView>('mission-control')
+  const [navOpen, setNavOpen] = useState(false) // only visible below 768px
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const activeItem = NAV_ITEMS.find(item => item.view === activeView) ?? NAV_ITEMS[0]
+
+  function closeNav() {
+    if (!navOpen) return
+    setNavOpen(false)
+    menuButtonRef.current?.focus()
+  }
+
+  function chooseView(view: DemoView) {
+    setActiveView(view)
+    closeNav()
+  }
 
   // ── Badge counts derived from simulation state ──────────────────────────
 
@@ -78,66 +92,48 @@ export default function JustAiDemo() {
 
   return (
     <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '232px 1fr',
-        gridTemplateRows: '48px 1fr',
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
-        background: 'var(--bg-primary, var(--bg-void))',
-        color: 'var(--text-primary)',
-        fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-      }}
+      className="demo-shell"
+      onKeyDown={e => { if (e.key === 'Escape') closeNav() }}
     >
-      {/* Top row: SprintBar spans full width */}
-      <div style={{ gridColumn: '1 / -1' }}>
-        <a
-          href="/writing"
-          style={{
-            position: 'fixed',
-            top: 12,
-            right: 18,
-            zIndex: 20,
-            fontSize: 12,
-            fontWeight: 500,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: 'var(--text-secondary)',
-            textDecoration: 'none',
-            padding: '7px 10px',
-            border: '1px solid var(--border-default)',
-            borderRadius: 6,
-            background: 'rgba(12, 12, 14, 0.86)',
-            backdropFilter: 'blur(18px) saturate(1.2)',
-          }}
-        >
-          Writing
-        </a>
-        <SprintBar
-          state={state}
-          onPlay={controls.play}
-          onPause={controls.pause}
-          onSetSpeed={controls.setSpeed}
-          onReplay={controls.replay}
-        />
-      </div>
+      {/* Top row: SprintBar spans full width and grows when its controls wrap */}
+      <SprintBar
+        leading={
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="demo-menu-button"
+            aria-label={`Navigation, ${activeItem.label}`}
+            aria-expanded={navOpen}
+            aria-controls="demo-navigation"
+            onClick={() => setNavOpen(open => !open)}
+          >
+            <span aria-hidden>{activeItem.icon}</span>
+            {activeItem.label}
+            <span aria-hidden>{navOpen ? '▴' : '▾'}</span>
+          </button>
+        }
+        trailing={<a className="demo-writing-link" href="/writing">Writing</a>}
+        state={state}
+        onPlay={controls.play}
+        onPause={controls.pause}
+        onSetSpeed={controls.setSpeed}
+        onReplay={controls.replay}
+      />
 
       {/* Left column: Sidebar */}
       <DemoSidebar
         activeView={activeView}
-        onNavigate={setActiveView}
+        onNavigate={chooseView}
         counts={counts}
+        open={navOpen}
       />
 
       {/* Main area: active view with fadeIn animation on view change */}
       <main
         key={activeView}
-        style={{
-          overflow: 'auto',
-          padding: 24,
-          animation: 'demoFadeIn 0.25s ease-out',
-        }}
+        className="demo-main"
+        aria-label={activeItem.label}
+        tabIndex={0}
       >
         {renderView()}
       </main>

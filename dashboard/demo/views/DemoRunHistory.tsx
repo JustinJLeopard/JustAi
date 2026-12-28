@@ -16,12 +16,12 @@ export interface DemoRunHistoryProps {
 // ── Event type -> badge color mapping ───────────────────────────────────────
 
 const eventTypeColors: Record<string, { bg: string; fg: string }> = {
-  task:       { bg: 'rgba(59,130,246,0.12)',  fg: '#60a5fa'  },  // blue
-  error:      { bg: 'rgba(239,68,68,0.12)',   fg: '#f87171'  },  // red
-  escalation: { bg: 'rgba(245,158,11,0.12)',  fg: '#fbbf24'  },  // amber
-  learning:   { bg: 'rgba(139,92,246,0.12)',  fg: '#a78bfa'  },  // purple
-  pipeline:   { bg: 'rgba(100,116,139,0.12)', fg: '#94a3b8'  },  // gray
-  sprint:     { bg: 'rgba(16,185,129,0.12)',  fg: '#34d399'  },  // emerald
+  task:       { bg: 'rgba(59,130,246,0.12)',  fg: 'var(--blue-400)'  },  // blue
+  error:      { bg: 'rgba(239,68,68,0.12)',   fg: 'var(--red-500)'  },  // red
+  escalation: { bg: 'rgba(245,158,11,0.12)',  fg: 'var(--gold-400)'  },  // amber
+  learning:   { bg: 'rgba(139,92,246,0.12)',  fg: 'var(--violet-400)'  },  // purple
+  pipeline:   { bg: 'rgba(100,116,139,0.12)', fg: 'var(--text-secondary)'  },  // gray
+  sprint:     { bg: 'rgba(16,185,129,0.12)',  fg: 'var(--emerald-400)'  },  // emerald
 }
 
 function getEventColor(type: string) {
@@ -56,7 +56,7 @@ function EventRow({ event }: { event: DemoEvent }) {
           textAlign: 'right',
         }}
       >
-        {event.time.toFixed(0)}s
+        {event.time.toFixed(1)}s
       </span>
 
       {/* Type badge */}
@@ -98,11 +98,6 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
   const isRunning = state.phase !== 'idle' && state.phase !== 'complete'
   const isDone = state.phase === 'complete'
   const progressPct = (state.completedCount / 8) * 100
-
-  // Format elapsed time
-  const minutes = Math.floor(state.elapsed / 60)
-  const seconds = Math.floor(state.elapsed % 60)
-  const elapsedStr = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
 
   // Reverse events for newest-first display
   const reversedEvents = [...state.events].reverse()
@@ -151,6 +146,8 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
+            gap: 'var(--sp-2)',
             justifyContent: 'space-between',
             alignItems: 'center',
             marginBottom: 'var(--sp-4)',
@@ -222,7 +219,7 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
           style={{
             height: 4,
             borderRadius: 2,
-            background: 'rgba(255,255,255,0.04)',
+            background: 'var(--bg-track)',
             overflow: 'hidden',
             marginBottom: 'var(--sp-4)',
           }}
@@ -319,7 +316,7 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
                 fontSize: 11,
               }}
             >
-              {elapsedStr}
+              {state.elapsed.toFixed(1)}s
             </span>
           </span>
         </div>
@@ -342,6 +339,9 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
 
         <div
           className="panel"
+          role="region"
+          aria-label="Event Log"
+          tabIndex={0}
           style={{
             padding: 'var(--sp-4)',
             maxHeight: 420,
