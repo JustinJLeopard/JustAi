@@ -6,12 +6,15 @@
  * styling and patterns.
  */
 
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { COST_SERIES, LATENCY_SERIES } from '../data/sprint-timeline'
+import { TASK_LABELS } from '../data/sprint-timeline'
+import {
+  completedTaskRecords, failedAttemptsLabel, finishedAttempts, summarizeAttempts,
+} from '../data/metrics'
 import type { SimulationState } from '../data/types'
 
 // ── Props ───────────────────────────────────────────────────────────────────
@@ -27,17 +30,7 @@ const MODEL_COLORS: Record<string, string> = {
   'worker-standard': '#38bdf8',          // sky
 }
 
-// Task -> model mapping derived from the sprint timeline
-const TASK_MODEL: Record<string, string> = {
-  'T1': 'orchestrator-large',
-  'T2': 'worker-standard',
-  'T3': 'worker-standard',
-  'T4': 'orchestrator-large',  // escalated
-  'T5': 'worker-standard',
-  'T6': 'worker-standard',
-  'T7': 'worker-standard',
-  'T8': 'worker-standard',
-}
+const FAILED_COLOR = '#f59e0b'  // amber, distinct from both models
 
 // ── Section label ───────────────────────────────────────────────────────────
 
@@ -100,60 +93,39 @@ function ChartTooltip({ active, payload, label }: any) {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function DemoObservability({ state }: DemoObservabilityProps) {
-  const [days, setDays] = useState<7 | 30>(7)
+  const { totalCost, completedCount, avgLatency, successRate } = state
+  const summary = useMemo(() => summarizeAttempts(state.attempts), [state.attempts])
+  const failedLabel = failedAttemptsLabel(summary)
+  const observed = summary.finished > 0
 
-  // ── Derive visible data from elapsed time ───────────────────────────────
-
-  const visibleCost = useMemo(
-    () => COST_SERIES.filter(d => d.time <= state.elapsed),
-    [state.elapsed],
-  )
-
-  const visibleLatency = useMemo(
-    () => LATENCY_SERIES.filter(d => d.time <= state.elapsed),
-    [state.elapsed],
-  )
-
-  // Derive per-task cost (COST_SERIES is cumulative)
+  // One bar per finished attempt, so the failed attempt keeps its own cost
   const costChartData = useMemo(() => {
-    return visibleCost.map((point, i) => {
-      const prevCost = i > 0 ? visibleCost[i - 1].cost : 0
-      const taskCost = +(point.cost - prevCost).toFixed(3)
-      const taskKey = point.label.split(':')[0].trim()  // "T1", "T2", etc.
-      const model = TASK_MODEL[taskKey] || 'worker-standard'
+    return finishedAttempts(state.attempts).map(a => {
+      const key = a.taskId.replace('task-', 'T') + (a.attempt > 1 ? `·${a.attempt}` : '')
       return {
-        label: point.label,
-        cost: taskCost,
-        model,
-        fill: MODEL_COLORS[model] || '#38bdf8',
+        label: `${key}: ${TASK_LABELS[a.taskId]} (${a.outcome})`,
+        cost: a.cost,
+        model: a.model,
+        fill: a.outcome === 'failed' ? FAILED_COLOR : MODEL_COLORS[a.model] || '#38bdf8',
       }
     })
-  }, [visibleCost])
+  }, [state.attempts])
 
-  // Latency chart data
+  // One bar per completed task, first start to finish
   const latencyChartData = useMemo(() => {
-    return visibleLatency.map(point => ({
-      label: point.label,
-      latency: point.latency,
+    return completedTaskRecords(state.attempts).map(r => ({
+      label: `${r.taskId.replace('task-', 'T')}: ${TASK_LABELS[r.taskId]}`
+        + (r.attempts.length > 1 ? ` (${r.attempts.length} attempts)` : ''),
+      latency: r.duration,
     }))
-  }, [visibleLatency])
+  }, [state.attempts])
 
   // ── Computed metrics ────────────────────────────────────────────────────
 
-  const totalCost = visibleCost.length > 0
-    ? visibleCost[visibleCost.length - 1].cost
-    : 0
-
-  const completedCount = visibleCost.length
-
-  const avgLatency = visibleLatency.length > 0
-    ? visibleLatency.reduce((sum, d) => sum + d.latency, 0) / visibleLatency.length
-    : 0
-
   const sortedLatencies = useMemo(() => {
-    const vals = visibleLatency.map(d => d.latency).sort((a, b) => a - b)
+    const vals = latencyChartData.map(d => d.latency).sort((a, b) => a - b)
     return vals
-  }, [visibleLatency])
+  }, [latencyChartData])
 
   const p50 = sortedLatencies.length > 0
     ? sortedLatencies[Math.floor(sortedLatencies.length * 0.5)]
@@ -164,13 +136,6 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
   const p99 = sortedLatencies.length > 0
     ? sortedLatencies[Math.min(sortedLatencies.length - 1, Math.floor(sortedLatencies.length * 0.99))]
     : 0
-
-  // Quality: all completed tasks pass review in this demo (100% success)
-  const totalTasks = state.tasks.length
-  const passedCount = state.tasks.filter(t => t.status === 'done').length
-  const successRate = totalTasks > 0 && passedCount > 0
-    ? (passedCount / totalTasks) * 100
-    : completedCount > 0 ? 100 : 0
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6, 24px)' }}>
@@ -192,32 +157,6 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
             Sample cost, latency and quality
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--sp-2, 8px)' }}>
-          {([7, 30] as const).map(d => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              style={{
-                padding: '8px 14px', borderRadius: 'var(--r-sm, 6px)',
-                fontSize: 12, fontWeight: 400, cursor: 'pointer',
-                transition: 'all var(--t-fast, 0.15s)',
-                border: '1px solid var(--border-default, rgba(255,255,255,0.08))',
-                fontFamily: 'var(--font-sans, inherit)', letterSpacing: '0.2px',
-                background: days === d
-                  ? 'var(--bg-elevated, rgba(255,255,255,0.06))'
-                  : 'var(--bg-surface, rgba(255,255,255,0.02))',
-                color: days === d
-                  ? 'var(--text-primary, #e2e8f0)'
-                  : 'var(--text-secondary, #94a3b8)',
-                borderColor: days === d
-                  ? 'var(--border-hover, rgba(255,255,255,0.15))'
-                  : 'var(--border-default, rgba(255,255,255,0.08))',
-              }}
-            >
-              {d}d
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* ── Three main panels (Cost / Latency / Quality) ─────────────── */}
@@ -229,7 +168,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
 
         {/* ═══ COST PANEL ═══ */}
         <div className="panel panel-pad">
-          <SectionLabel>Cost</SectionLabel>
+          <SectionLabel>Sample Run Cost</SectionLabel>
           <div style={{
             fontSize: 32, fontWeight: 200,
             color: 'var(--gold-400, #f59e0b)',
@@ -243,6 +182,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
             fontWeight: 300, marginBottom: 'var(--sp-4, 16px)',
           }}>
             {completedCount} task{completedCount !== 1 ? 's' : ''} completed
+            {summary.failed > 0 && ` · incl. $${summary.failedCost.toFixed(2)} for ${failedLabel}`}
           </div>
 
           {costChartData.length > 0 ? (
@@ -302,7 +242,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
           {/* Model legend */}
           {costChartData.length > 0 && (
             <div style={{
-              display: 'flex', gap: 16, marginTop: 'var(--sp-3, 12px)',
+              display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 'var(--sp-3, 12px)',
               fontSize: 10, color: 'var(--text-muted)',
             }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -321,6 +261,16 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                 }} />
                 worker-standard
               </span>
+              {summary.failed > 0 && (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{
+                    width: 8, height: 8, borderRadius: 2,
+                    background: FAILED_COLOR,
+                    display: 'inline-block',
+                  }} />
+                  failed attempt
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -334,14 +284,14 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
             fontVariantNumeric: 'tabular-nums',
             marginBottom: 'var(--sp-1, 4px)',
           }}>
-            {visibleLatency.length > 0 ? `${avgLatency.toFixed(1)}s` : '\u2014'}
+            {latencyChartData.length > 0 ? `${avgLatency.toFixed(1)}s` : '\u2014'}
           </div>
           <div style={{
             fontSize: 11, color: 'var(--text-muted)',
             fontWeight: 300, marginBottom: 'var(--sp-4, 16px)',
           }}>
-            {visibleLatency.length > 0
-              ? `p50: ${p50.toFixed(1)}s \u00B7 p90: ${p90.toFixed(1)}s \u00B7 p99: ${p99.toFixed(1)}s`
+            {latencyChartData.length > 0
+              ? `Per task, first start to finish (incl. retry gap). p50: ${p50.toFixed(1)}s \u00B7 p90: ${p90.toFixed(1)}s \u00B7 p99: ${p99.toFixed(1)}s`
               : 'No latency data yet'}
           </div>
 
@@ -391,27 +341,27 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
           <SectionLabel>Quality</SectionLabel>
           <div style={{
             fontSize: 32, fontWeight: 200,
-            color: completedCount > 0 && successRate >= 80
+            color: observed && successRate >= 80
               ? 'var(--emerald-400, #34d399)'
-              : completedCount > 0 && successRate >= 50
+              : observed && successRate >= 50
                 ? 'var(--amber-500, #f59e0b)'
                 : 'var(--text-primary)',
             fontVariantNumeric: 'tabular-nums',
             marginBottom: 'var(--sp-1, 4px)',
           }}>
-            {completedCount > 0 ? `${successRate.toFixed(0)}%` : '\u2014'}
+            {observed ? `${successRate.toFixed(0)}%` : '\u2014'}
           </div>
           <div style={{
             fontSize: 11, color: 'var(--text-muted)',
             fontWeight: 300, marginBottom: 'var(--sp-4, 16px)',
           }}>
-            {completedCount > 0
-              ? `${passedCount}/${totalTasks} tasks passed review`
+            {observed
+              ? `${summary.succeeded}/${summary.finished} attempts succeeded${failedLabel ? ` · ${failedLabel}` : ''}`
               : 'No quality data yet'}
           </div>
 
           {/* Success rate visual bar */}
-          {completedCount > 0 ? (
+          {observed ? (
             <div>
               {/* Overall bar */}
               <div style={{
@@ -440,8 +390,15 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                   color: 'var(--text-primary, #e2e8f0)',
                   letterSpacing: '0.5px',
                 }}>
-                  {passedCount} passed / {totalTasks - passedCount} remaining
+                  {summary.succeeded} succeeded / {summary.failed} failed
                 </div>
+              </div>
+
+              <div style={{
+                marginTop: 'var(--sp-3, 12px)', textAlign: 'center',
+                fontSize: 11, color: 'var(--text-muted)',
+              }}>
+                Current task status
               </div>
 
               {/* Per-task status dots */}
@@ -469,7 +426,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                 ))}
               </div>
               <div style={{
-                display: 'flex', gap: 12, marginTop: 8,
+                display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 8,
                 justifyContent: 'center',
                 fontSize: 9, color: 'var(--text-dim, #64748b)',
               }}>
@@ -494,6 +451,13 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                     border: '1px solid var(--text-dim)',
                   }} />
                   pending
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{
+                    width: 6, height: 6, borderRadius: '50%',
+                    background: 'var(--red-500)', display: 'inline-block',
+                  }} />
+                  failed now
                 </span>
               </div>
             </div>

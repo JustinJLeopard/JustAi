@@ -50,6 +50,23 @@ export interface ControlPlaneState {
 
 // ── Memory & Events ──────────────────────────────────────────────────────────
 
+/** One run of one task. Kept after a retry, so failures stay on the record. */
+export interface DemoAttempt {
+  taskId: string
+  attempt: number // 1-based per task
+  agent: string
+  model: string
+  startedAt: number // simulated seconds
+  endedAt: number | null
+  outcome: 'running' | 'succeeded' | 'failed'
+  cost: number
+}
+
+/** Preview-only hold at the planning boundary; 'off' in normal builds. */
+export type PlanPause =
+  | { status: 'off' | 'armed' | 'done' }
+  | { status: 'waiting'; resumeAt: number | null; remainingMs: number }
+
 export interface DemoMemoryEntry {
   id: string
   key: string
@@ -80,6 +97,8 @@ export interface SimulationState {
   pipeline: ControlPlaneState
   memories: DemoMemoryEntry[]
   events: DemoEvent[]
+  attempts: DemoAttempt[]
+  planPause: PlanPause
   totalCost: number
   avgLatency: number
   successRate: number
@@ -95,9 +114,10 @@ export type TimelineAction =
   | { type: 'claim_task'; taskId: string; agentId: string }
   | { type: 'start_task'; taskId: string }
   | { type: 'complete_task'; taskId: string; cost: number; result: string }
-  | { type: 'fail_task'; taskId: string; reason: string }
+  | { type: 'fail_task'; taskId: string; cost: number; reason: string }
   | { type: 'escalate_task'; taskId: string; fromAgent: string; toAgent: string; newModel: string }
   | { type: 'add_event'; event: DemoEvent }
+  | { type: 'add_run_summary' }
 
 export interface TimelineEntry {
   time: number           // seconds into simulation
@@ -106,16 +126,15 @@ export interface TimelineEntry {
 
 // ── Chart Data ───────────────────────────────────────────────────────────────
 
-export interface CostDataPoint {
-  time: number
-  cost: number
-  label: string
-}
-
-export interface LatencyDataPoint {
-  time: number
-  latency: number
-  label: string
+/** A completed task, measured across all of its attempts. */
+export interface TaskRecord {
+  taskId: string
+  attempts: DemoAttempt[]
+  startedAt: number
+  endedAt: number
+  duration: number // first start to finish, retry gap included
+  retryGap: number
+  cost: number // all attempts
 }
 
 // ── Trajectory Replay ────────────────────────────────────────────────────────
@@ -125,7 +144,8 @@ export interface TrajectoryCommand {
   step: number
   command: string
   output: string
-  timestamp: number
+  returnCode: number
+  timestamp: number // simulated seconds
 }
 
 // ── View Navigation ──────────────────────────────────────────────────────────
