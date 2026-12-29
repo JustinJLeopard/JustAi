@@ -22,7 +22,7 @@ export interface SprintBarProps {
   onPlay: () => void
   onPause: () => void
   onSetSpeed: (s: SpeedMultiplier) => void
-  onReplay: () => void
+  onReplay?: () => void
   leading?: ReactNode
   trailing?: ReactNode
 }
@@ -173,10 +173,9 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
       </div>
 
       {/* Play / Pause / Replay button */}
-      {isComplete ? (
+      {isComplete ? onReplay && (
         <button
           onClick={onReplay}
-          aria-label="Replay simulation"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -194,7 +193,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
           }}
         >
           <span aria-hidden style={{ fontSize: 12 }}>{'\u21BB'}</span>
-          Replay
+          Run it again
         </button>
       ) : (
         <button

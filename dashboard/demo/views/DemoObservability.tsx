@@ -251,7 +251,7 @@ export function DemoObservability({ state }: DemoObservabilityProps) {
                   background: MODEL_COLORS['orchestrator-large'],
                   display: 'inline-block',
                 }} />
-                orchestrator
+                orchestrator-large
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <span style={{

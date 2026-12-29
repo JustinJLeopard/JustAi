@@ -31,7 +31,9 @@ import {
   TIMELINE,
 } from '../data/sprint-timeline'
 import { completedTaskRecords, runSummaryText, summarizeAttempts, taskCost } from '../data/metrics'
-import { finishPlanPause, PLAN_PAUSE_ENABLED, setPlaybackPaused, startPlanPause, stepPlanPause } from './previewPause'
+import {
+  finishPlanPause, PLAN_PAUSE_ENABLED, setPlanReading, setPlaybackPaused, startPlanPause, stepPlanPause,
+} from './previewPause'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -226,13 +228,14 @@ function applyAction(
     }
 
     case 'escalate_task': {
+      const previousAgent = state.agents.find(a => a.id === action.fromAgent)
       const tasks = state.tasks.map(t =>
         t.id === action.taskId
           ? {
               ...t,
               status: 'pending' as const,
               escalated: true,
-              escalatedFrom: action.fromAgent,
+              escalatedFrom: previousAgent?.name,
               agent: '',
               model: '',
               stepsDone: 0,
@@ -278,6 +281,7 @@ function animateStepProgress(tasks: DemoTask[], speed: SpeedMultiplier): DemoTas
 
 export interface SimulationControls {
   approvePlan: () => void
+  readPlan: (open: boolean) => void
   play: () => void
   pause: () => void
   togglePlayPause: () => void
@@ -370,6 +374,11 @@ export function useSimulation(
     setState(prev => finishPlanPause(prev, now))
   }, [])
 
+  const readPlan = useCallback((open: boolean) => {
+    const now = performance.now()
+    setState(prev => setPlanReading(prev, open, now))
+  }, [])
+
   const play = useCallback(() => {
     const now = performance.now()
     setState(prev => {
@@ -413,6 +422,6 @@ export function useSimulation(
 
   return {
     state,
-    controls: { approvePlan, play, pause, togglePlayPause, setSpeed, reset, replay },
+    controls: { approvePlan, readPlan, play, pause, togglePlayPause, setSpeed, reset, replay },
   }
 }

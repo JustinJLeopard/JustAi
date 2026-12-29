@@ -417,6 +417,10 @@ body {
 .demo-plan-approval summary { width: fit-content; min-height: 32px; padding-block: 6px; cursor: pointer; }
 .demo-plan-approval ol { margin: 0 0 var(--sp-2); padding-inline-start: 1.5rem; list-style: decimal; }
 .demo-plan-approval li { padding-block: 2px; }
+.demo-plan-task-price { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.demo-plan-task-price > :last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.demo-plan-total { font-weight: 600; margin-block: var(--sp-2); }
+.demo-sample-ending { flex-direction: column; align-items: flex-start; }
 .demo-plan-outcome { font-size: 13px; color: var(--text-secondary); }
 .demo-plan-outcome[data-waiting="true"] {
   margin-bottom: var(--sp-3);

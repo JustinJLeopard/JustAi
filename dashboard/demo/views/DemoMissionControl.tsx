@@ -10,6 +10,7 @@ import type { SimulationState, DemoView, DemoTask, ControlPlaneStage, StageStatu
 import {
   completedTaskRecords, failedAttemptsLabel, finishedAttempts, summarizeAttempts,
 } from '../data/metrics'
+import { SAMPLE_TASK_COSTS } from '../data/sprint-timeline'
 import { PLAN_PAUSE_OUTCOME } from '../hooks/previewPause'
 
 // ── Props ───────────────────────────────────────────────────────────────────
@@ -21,13 +22,14 @@ export interface DemoMissionControlProps {
   // Wired to useSimulation().controls.replay() in JustAiDemo.
   onNewRun: () => void
   onApprovePlan: () => void
+  onReadPlan: (open: boolean) => void
 }
 
 // ── Label while no task is running ──────────────────────────────────────────
 
 function idleLabel(state: SimulationState): string {
   if (state.phase === 'complete') return 'Sample run complete'
-  if (state.phase === 'planning') return 'Planning'
+  if (state.phase === 'planning') return state.pipeline.plan === 'done' ? 'Plan ready' : 'Planning'
   if (state.phase === 'reviewing') {
     if (state.pipeline.synthesize === 'active') return 'Synthesizing results'
     if (state.pipeline.synthesize === 'done') return 'Synthesis complete'
@@ -202,7 +204,7 @@ function ServiceRow({ name, detail }: { name: string; detail: string }) {
 
 // ── Main Component ──────────────────────────────────────────────────────────
 
-export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan }: DemoMissionControlProps) {
+export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan, onReadPlan }: DemoMissionControlProps) {
   const summary = summarizeAttempts(state.attempts)
   const failedLabel = failedAttemptsLabel(summary)
   const modelsUsed = new Set(state.attempts.map(a => a.model)).size
@@ -215,8 +217,10 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
   // Active task: first in-progress task
   const activeTask: DemoTask | null = state.tasks.find(t => t.status === 'in_progress') ?? null
   const isEscalating = activeTask?.escalated === true && activeTask?.status === 'in_progress'
+  const isComplete = state.phase === 'complete'
   const waitingForYes = state.planPause.status === 'waiting'
-  const approvalNote = state.planPause.status === 'done' && state.phase !== 'complete'
+  const readingPlan = state.planPause.status === 'waiting' && state.planPause.reading
+  const approvalNote = state.planPause.status === 'done' && !isComplete
     ? PLAN_PAUSE_OUTCOME[state.planPause.response]
     : ''
 
@@ -240,9 +244,8 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
   // Run status label
   const runPhaseLabel =
     state.phase === 'idle' ? 'Idle' :
-    state.phase === 'complete' ? 'Complete' :
-    waitingForYes ? 'Plan ready' :
-    state.phase === 'planning' ? 'Planning' :
+    isComplete ? 'Complete' :
+    state.phase === 'planning' ? idleLabel(state) :
     state.phase === 'executing' ? 'Executing' :
     state.phase === 'reviewing' ? idleLabel(state) :
     'Active'
@@ -275,7 +278,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'center' }}>
+        {!isComplete && <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'center' }}>
           <button
             onClick={onNewRun}
             aria-label="Start a new run — restart the sprint simulation from the beginning"
@@ -294,7 +297,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
           >
             + New Run
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* ── Metrics Grid (5 columns) ────────────────────────────────────── */}
@@ -394,7 +397,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
       </div>
 
       {/* ── Active Task Banner ───────────────────────────────────────────── */}
-      <div className="demo-mission-task" data-plan-prompt={waitingForYes || approvalNote !== ''} style={{
+      <div className="demo-mission-task" data-plan-prompt={waitingForYes || approvalNote !== '' || isComplete} style={{
         padding: 'var(--sp-4)',
         borderRadius: 'var(--r-md)',
         background: isEscalating
@@ -425,11 +428,34 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan 
         {waitingForYes && (
           <div className="demo-plan-approval">
             <button type="button" onClick={onApprovePlan}>Yes, go</button>
-            <span>The demo goes on if you don’t click.</span>
-            <details>
+            <span>{readingPlan ? 'Countdown paused while the plan is open.' : 'The demo goes on if you don’t click.'}</span>
+            <details open={readingPlan} onToggle={event => onReadPlan(event.currentTarget.open)}>
               <summary>Sample plan ({state.tasks.length} tasks)</summary>
-              <ol>{state.tasks.map(task => <li key={task.id}>{task.name}</li>)}</ol>
+              <ol>{state.tasks.map(task => (
+                <li key={task.id}>
+                  <div className="demo-plan-task-price">
+                    <span>{task.name}</span>
+                    <span>${(SAMPLE_TASK_COSTS.get(task.id) ?? 0).toFixed(2)}</span>
+                  </div>
+                </li>
+              ))}</ol>
+              <p className="demo-plan-total">
+                Sample total ${state.tasks.reduce((sum, task) => sum + (SAMPLE_TASK_COSTS.get(task.id) ?? 0), 0).toFixed(2)}
+              </p>
             </details>
+          </div>
+        )}
+        {isComplete && (
+          <div className="demo-plan-approval demo-sample-ending">
+            <p>
+              {state.completedCount} of {state.tasks.length} sample tasks finished.{' '}
+              {summary.succeeded} of {summary.finished} attempts succeeded.{' '}
+              {summary.recovered > 0 && (summary.recovered === 1
+                ? '1 failed attempt was recovered. '
+                : `${summary.recovered} failed attempts were recovered. `)}
+              Sample cost ${state.totalCost.toFixed(2)}.
+            </p>
+            <button type="button" onClick={onNewRun}>Run it again</button>
           </div>
         )}
         {activeTask && (

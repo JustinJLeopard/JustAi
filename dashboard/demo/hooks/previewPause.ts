@@ -5,7 +5,7 @@
  * advance the sample, which also continues when its countdown expires.
  */
 
-import type { SimulationState } from '../data/types'
+import type { PlanPauseClock, SimulationState } from '../data/types'
 
 // Replaced by Vite (see vite.config.ts). Missing means off.
 declare const __JUSTAI_PLAN_PAUSE__: boolean | undefined
@@ -15,6 +15,7 @@ export const PLAN_PAUSE_ENABLED: boolean =
 
 /** Real milliseconds, independent of the playback speed. */
 export const PLAN_PAUSE_MS = 6000
+const PLAN_INTRO_MS = 1400 // Planning takes 0.6 s at 1×; show the prompt around 2 s.
 
 export const PLAN_PAUSE_OUTCOME = {
   visitor: 'You said yes.',
@@ -25,11 +26,21 @@ export function startPlanPause(state: SimulationState, at: number, now: number):
   return {
     ...state,
     elapsed: at,
-    planPause: { status: 'waiting', resumeAt: now + PLAN_PAUSE_MS, remainingMs: PLAN_PAUSE_MS },
+    planPause: { status: 'intro', resumeAt: now + PLAN_INTRO_MS, remainingMs: PLAN_INTRO_MS },
+  }
+}
+
+function showPlanPrompt(state: SimulationState, now: number): SimulationState {
+  return {
+    ...state,
+    planPause: {
+      status: 'waiting', reading: false, startedAt: now,
+      resumeAt: now + PLAN_PAUSE_MS, remainingMs: PLAN_PAUSE_MS,
+    },
     events: [
       ...state.events,
       {
-        time: at,
+        time: state.elapsed,
         type: 'pipeline',
         detail: 'Waiting for your yes: plan ready. The demo goes on by itself.',
       },
@@ -37,12 +48,20 @@ export function startPlanPause(state: SimulationState, at: number, now: number):
   }
 }
 
+function timeLeft(clock: PlanPauseClock, now: number): number {
+  return clock.resumeAt === null ? clock.remainingMs : Math.max(0, clock.resumeAt - now)
+}
+
+function setClockHeld(clock: PlanPauseClock, held: boolean, now: number): PlanPauseClock {
+  const remainingMs = timeLeft(clock, now)
+  return { remainingMs, resumeAt: held ? null : now + remainingMs }
+}
+
 export function finishPlanPause(state: SimulationState, now: number): SimulationState {
   const wait = state.planPause
   if (wait.status !== 'waiting') return state
-  const remainingMs = wait.resumeAt === null ? wait.remainingMs : Math.max(0, wait.resumeAt - now)
-  const response = remainingMs === 0 ? 'timeout' : 'visitor'
-  const waited = ((PLAN_PAUSE_MS - remainingMs) / 1000).toFixed(1)
+  const response = timeLeft(wait, now) === 0 ? 'timeout' : 'visitor'
+  const waited = ((now - wait.startedAt) / 1000).toFixed(1)
   return {
     ...state,
     planPause: { status: 'done', response },
@@ -57,16 +76,22 @@ export function finishPlanPause(state: SimulationState, now: number): Simulation
 /** Hold simulated time until the monotonic deadline. */
 export function stepPlanPause(state: SimulationState, now: number): SimulationState | null {
   const wait = state.planPause
-  if (wait.status !== 'waiting') return null
+  if (wait.status !== 'intro' && wait.status !== 'waiting') return null
   if (wait.resumeAt === null || now < wait.resumeAt) return state
-  return finishPlanPause(state, now)
+  return wait.status === 'intro' ? showPlanPrompt(state, now) : finishPlanPause(state, now)
 }
 
 export function setPlaybackPaused(state: SimulationState, paused: boolean, now: number): SimulationState {
   if (paused === state.paused) return state
   const wait = state.planPause
-  if (wait.status !== 'waiting') return { ...state, paused }
-  const remainingMs = wait.resumeAt === null ? wait.remainingMs : Math.max(0, wait.resumeAt - now)
-  const resumeAt = paused ? null : now + remainingMs
-  return { ...state, paused, planPause: { ...wait, resumeAt, remainingMs } }
+  if (wait.status !== 'intro' && wait.status !== 'waiting') return { ...state, paused }
+  const held = paused || (wait.status === 'waiting' && wait.reading)
+  return { ...state, paused, planPause: { ...wait, ...setClockHeld(wait, held, now) } }
+}
+
+export function setPlanReading(state: SimulationState, reading: boolean, now: number): SimulationState {
+  const wait = state.planPause
+  if (wait.status !== 'waiting' || wait.reading === reading) return state
+  if (timeLeft(wait, now) === 0) return finishPlanPause(state, now)
+  return { ...state, planPause: { ...wait, reading, ...setClockHeld(wait, reading || state.paused, now) } }
 }

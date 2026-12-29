@@ -50,6 +50,7 @@ export default function JustAiDemo() {
   }
 
   function chooseView(view: DemoView) {
+    if (view !== 'mission-control') controls.readPlan(false)
     setActiveView(view)
     closeNav()
   }
@@ -57,6 +58,7 @@ export default function JustAiDemo() {
   function replay() {
     controls.replay()
     mainRef.current?.scrollTo({ top: 0 })
+    mainRef.current?.focus({ preventScroll: true })
   }
 
   // ── Badge counts derived from simulation state ──────────────────────────
@@ -78,8 +80,8 @@ export default function JustAiDemo() {
   function renderView() {
     switch (activeView) {
       case 'mission-control':
-        return <DemoMissionControl state={state} onNavigate={setActiveView}
-          onNewRun={replay} onApprovePlan={controls.approvePlan} />
+        return <DemoMissionControl state={state} onNavigate={chooseView}
+          onNewRun={replay} onApprovePlan={controls.approvePlan} onReadPlan={controls.readPlan} />
       case 'task-board':
         return <DemoTaskBoard state={state} />
       case 'pipeline':
@@ -93,8 +95,8 @@ export default function JustAiDemo() {
       case 'agents':
         return <DemoAgents state={state} />
       default:
-        return <DemoMissionControl state={state} onNavigate={setActiveView}
-          onNewRun={replay} onApprovePlan={controls.approvePlan} />
+        return <DemoMissionControl state={state} onNavigate={chooseView}
+          onNewRun={replay} onApprovePlan={controls.approvePlan} onReadPlan={controls.readPlan} />
     }
   }
 
@@ -138,7 +140,7 @@ export default function JustAiDemo() {
         onPlay={controls.play}
         onPause={controls.pause}
         onSetSpeed={controls.setSpeed}
-        onReplay={replay}
+        onReplay={activeView === 'mission-control' ? undefined : replay}
       />
 
       {/* Left column: Sidebar */}

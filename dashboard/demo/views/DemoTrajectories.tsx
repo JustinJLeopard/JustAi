@@ -678,7 +678,7 @@ function AuditPanel({ task, attempts }: { task: DemoTask | null; attempts: DemoA
           <div style={{
             fontSize: 12, fontWeight: 300, color: 'var(--text-secondary)', lineHeight: 1.6, marginTop: 4,
           }}>
-            This task was escalated from {task.escalatedFrom || 'worker-standard'} to {task.model} after
+            This task was escalated from {task.escalatedFrom || 'the original agent'} to {task.agent || 'the next agent'} after
             the initial agent failed. The escalation is recorded in the trajectory for future
             learning pattern matching.
           </div>
