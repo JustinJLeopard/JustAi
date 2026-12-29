@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react' // useRef still
 import type {
   DemoTask,
   DemoAgent,
+  DemoAttempt,
   DemoEvent,
   DemoMemoryEntry,
   ControlPlaneState,
@@ -28,13 +29,15 @@ import {
   INITIAL_AGENTS,
   INITIAL_MEMORIES,
   TIMELINE,
-  LATENCY_SERIES,
 } from '../data/sprint-timeline'
+import { completedTaskRecords, runSummaryText, summarizeAttempts, taskCost } from '../data/metrics'
+import { PLAN_PAUSE_ENABLED, startPlanPause, stepPlanPause } from './previewPause'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const TICK_INTERVAL_MS = 100 // 100ms real-time tick
 const SECONDS_PER_TICK = 0.1 // base: each tick = 0.1 simulated seconds
+const SCRIPT_END = TIMELINE[TIMELINE.length - 1].time
 
 // ── Helper: deep-clone arrays of plain objects ───────────────────────────────
 
@@ -60,7 +63,7 @@ function initialPipeline(): ControlPlaneState {
 
 // ── Initial simulation state ─────────────────────────────────────────────────
 
-function initialState(): SimulationState {
+function initialState(planPause: boolean): SimulationState {
   // Auto-play on mount: marketing visitors land directly on a running sprint,
   // not on a frozen "click ▶ to begin" screen. Pause control still available
   // in SprintBar. Reset/replay paths use this same initial state.
@@ -74,6 +77,8 @@ function initialState(): SimulationState {
     pipeline: initialPipeline(),
     memories: [],
     events: [],
+    attempts: [],
+    planPause: { status: planPause ? 'armed' : 'off', remainingMs: 0 },
     totalCost: 0,
     avgLatency: 0,
     successRate: 0,
@@ -83,36 +88,34 @@ function initialState(): SimulationState {
 
 // ── Compute derived metrics ──────────────────────────────────────────────────
 
-function computeDerivedMetrics(tasks: DemoTask[]): {
+function computeDerivedMetrics(tasks: DemoTask[], attempts: DemoAttempt[]): {
   totalCost: number
   avgLatency: number
   successRate: number
   completedCount: number
 } {
-  const completed = tasks.filter(t => t.status === 'done')
-  const completedCount = completed.length
-  const totalCost = completed.reduce((sum, t) => sum + t.cost, 0)
-
-  // Average latency from LATENCY_SERIES for completed tasks
-  const completedIds = new Set(completed.map(t => t.id))
-  const matchedLatencies = LATENCY_SERIES.filter((_, i) => {
-    const taskId = `task-${i + 1}`
-    return completedIds.has(taskId)
-  })
+  // Cost and success count every finished attempt, failed ones included
+  const { totalCost, successRate } = summarizeAttempts(attempts)
+  const records = completedTaskRecords(attempts)
   const avgLatency =
-    matchedLatencies.length > 0
-      ? matchedLatencies.reduce((sum, l) => sum + l.latency, 0) / matchedLatencies.length
+    records.length > 0
+      ? records.reduce((sum, r) => sum + r.duration, 0) / records.length
       : 0
-
-  // Success rate: completed tasks / total attempted (escalated-but-done = success)
-  const attempted = tasks.filter(t => t.status === 'done' || t.status === 'failed')
-  const succeeded = attempted.filter(t => t.status === 'done')
-  const successRate =
-    attempted.length > 0
-      ? (succeeded.length / attempted.length) * 100
-      : 0
+  const completedCount = tasks.filter(t => t.status === 'done').length
 
   return { totalCost, avgLatency, successRate, completedCount }
+}
+
+function closeAttempt(
+  attempts: DemoAttempt[],
+  taskId: string,
+  endedAt: number,
+  outcome: 'succeeded' | 'failed',
+  cost: number,
+): DemoAttempt[] {
+  return attempts.map(a =>
+    a.taskId === taskId && a.endedAt === null ? { ...a, endedAt, outcome, cost } : a,
+  )
 }
 
 // ── Filter memories by elapsed time ──────────────────────────────────────────
@@ -126,6 +129,7 @@ function filterMemories(elapsed: number): DemoMemoryEntry[] {
 function applyAction(
   state: SimulationState,
   action: TimelineAction,
+  time: number, // scripted time of the entry, so evidence never depends on the tick
 ): SimulationState {
   switch (action.type) {
     case 'start_sprint':
@@ -164,17 +168,28 @@ function applyAction(
       const tasks = state.tasks.map(t =>
         t.id === action.taskId ? { ...t, status: 'in_progress' as const } : t,
       )
-      return { ...state, tasks }
+      const task = tasks.find(t => t.id === action.taskId)
+      const attempt: DemoAttempt = {
+        taskId: action.taskId,
+        attempt: state.attempts.filter(a => a.taskId === action.taskId).length + 1,
+        agent: task?.agent ?? '',
+        model: task?.model ?? '',
+        startedAt: time,
+        endedAt: null,
+        outcome: 'running',
+        cost: 0,
+      }
+      return { ...state, tasks, attempts: [...state.attempts, attempt] }
     }
 
     case 'complete_task': {
+      const attempts = closeAttempt(state.attempts, action.taskId, time, 'succeeded', action.cost)
       const tasks = state.tasks.map(t =>
         t.id === action.taskId
-          ? { ...t, status: 'done' as const, cost: action.cost, result: action.result, stepsDone: t.steps }
+          ? { ...t, status: 'done' as const, cost: taskCost(attempts, t.id), result: action.result, stepsDone: t.steps }
           : t,
       )
       // Free the agent
-      const completedTask = state.tasks.find(t => t.id === action.taskId)
       const agents = state.agents.map(a =>
         a.currentTaskId === action.taskId
           ? {
@@ -191,14 +206,15 @@ function applyAction(
           ? { ...t, trajectoryLearning: true }
           : t,
       )
-      void completedTask // used for reference only
-      const metrics = computeDerivedMetrics(finalTasks)
-      return { ...state, tasks: finalTasks, agents, ...metrics }
+      return { ...state, tasks: finalTasks, agents, attempts }
     }
 
     case 'fail_task': {
+      const attempts = closeAttempt(state.attempts, action.taskId, time, 'failed', action.cost)
       const tasks = state.tasks.map(t =>
-        t.id === action.taskId ? { ...t, status: 'failed' as const, result: action.reason } : t,
+        t.id === action.taskId
+          ? { ...t, status: 'failed' as const, cost: taskCost(attempts, t.id), result: action.reason }
+          : t,
       )
       // Free the agent
       const agents = state.agents.map(a =>
@@ -206,7 +222,7 @@ function applyAction(
           ? { ...a, status: 'idle' as const, currentTaskId: null }
           : a,
       )
-      return { ...state, tasks, agents }
+      return { ...state, tasks, agents, attempts }
     }
 
     case 'escalate_task': {
@@ -234,6 +250,11 @@ function applyAction(
 
     case 'add_event':
       return { ...state, events: [...state.events, action.event] }
+
+    case 'add_run_summary': {
+      const detail = runSummaryText(state.tasks, state.attempts)
+      return { ...state, events: [...state.events, { time, type: 'sprint', detail }] }
+    }
 
     default:
       return state
@@ -271,8 +292,10 @@ export interface UseSimulationReturn {
 
 // ── The Hook ─────────────────────────────────────────────────────────────────
 
-export function useSimulation(): UseSimulationReturn {
-  const [state, setState] = useState<SimulationState>(initialState)
+export function useSimulation(
+  { planPause = PLAN_PAUSE_ENABLED }: { planPause?: boolean } = {},
+): UseSimulationReturn {
+  const [state, setState] = useState<SimulationState>(() => initialState(planPause))
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -287,9 +310,15 @@ export function useSimulation(): UseSimulationReturn {
         return prev
       }
 
+      const held = stepPlanPause(prev, TICK_INTERVAL_MS)
+      if (held) return held
+
       // Advance elapsed time
       const prevElapsed = prev.elapsed
-      const elapsed = prevElapsed + SECONDS_PER_TICK * prev.speed
+      // Rounded so repeated 0.1 steps stay on the script's time grid
+      const nextTick = Math.round((prevElapsed + SECONDS_PER_TICK * prev.speed) * 100) / 100
+      const elapsed = Math.min(SCRIPT_END, nextTick)
+
       let next: SimulationState = { ...prev, elapsed }
 
       // Process timeline entries in the window (prevElapsed, elapsed]
@@ -301,7 +330,10 @@ export function useSimulation(): UseSimulationReturn {
           : entry.time > prevElapsed && entry.time <= elapsed
         if (isNew) {
           for (const action of entry.actions) {
-            next = applyAction(next, action)
+            next = applyAction(next, action, entry.time)
+          }
+          if (next.planPause.status === 'armed' && next.pipeline.plan === 'done') {
+            return startPlanPause(next, entry.time)
           }
         }
       }
@@ -313,7 +345,7 @@ export function useSimulation(): UseSimulationReturn {
       next = { ...next, memories: filterMemories(elapsed) }
 
       // Recompute derived metrics
-      const metrics = computeDerivedMetrics(next.tasks)
+      const metrics = computeDerivedMetrics(next.tasks, next.attempts)
       next = { ...next, ...metrics }
 
       return next
@@ -361,13 +393,13 @@ export function useSimulation(): UseSimulationReturn {
   }, [])
 
   const reset = useCallback(() => {
-    setState(initialState())
-  }, [])
+    setState(initialState(planPause))
+  }, [planPause])
 
   const replay = useCallback(() => {
-    const fresh = initialState()
+    const fresh = initialState(planPause)
     setState({ ...fresh, paused: false, phase: 'planning' as SimPhase })
-  }, [])
+  }, [planPause])
 
   return {
     state,

@@ -13,7 +13,6 @@ import { SPRINT_GOAL } from '../data/sprint-timeline'
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
-const TOTAL_TASKS = 8
 const SPEED_OPTIONS: SpeedMultiplier[] = [0.5, 1, 2]
 
 // ── Props ───────────────────────────────────────────────────────────────────
@@ -35,7 +34,9 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
   const isComplete = phase === 'complete'
   const isIdle = phase === 'idle'
   const isRunning = !paused && !isComplete && !isIdle
-  const progress = completedCount / TOTAL_TASKS
+  const isWaiting = state.planPause.status === 'waiting' // preview builds only
+  const taskCount = state.tasks.length
+  const progress = taskCount ? completedCount / taskCount : 0
 
   // Accent color shifts to emerald when sprint is complete
   const accentColor = isComplete ? 'var(--emerald-400)' : 'var(--rose-400)'
@@ -77,6 +78,24 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
       >
         {SPRINT_GOAL}
       </span>
+
+      {isWaiting && (
+        <span
+          role="status"
+          style={{
+            fontSize: 12,
+            fontWeight: 500,
+            color: 'var(--amber-500)',
+            background: 'rgba(245,158,11,0.12)',
+            border: '1px solid rgba(245,158,11,0.3)',
+            padding: '4px 10px',
+            borderRadius: 6,
+            lineHeight: '16px',
+          }}
+        >
+          Waiting for your yes
+        </span>
+      )}
 
       {/* Progress bar */}
       <div
@@ -120,7 +139,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
             flexShrink: 0,
           }}
         >
-          {completedCount}/{TOTAL_TASKS}
+          {completedCount}/{taskCount}
         </span>
       </div>
 

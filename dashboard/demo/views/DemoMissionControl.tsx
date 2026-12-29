@@ -6,8 +6,10 @@
  * all data from SimulationState instead of live control-plane API data.
  */
 
-import { useState } from 'react'
 import type { SimulationState, DemoView, DemoTask, ControlPlaneStage, StageStatus } from '../data/types'
+import {
+  completedTaskRecords, failedAttemptsLabel, finishedAttempts, summarizeAttempts,
+} from '../data/metrics'
 
 // ── Props ───────────────────────────────────────────────────────────────────
 
@@ -19,30 +21,23 @@ export interface DemoMissionControlProps {
   onNewRun: () => void
 }
 
-// ── Time range button (decorative) ──────────────────────────────────────────
+// ── Label while no task is running ──────────────────────────────────────────
 
-function TimeRangeBtn({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        padding: '8px 14px',
-        borderRadius: 'var(--r-sm)',
-        fontSize: 12,
-        fontWeight: 400,
-        cursor: 'pointer',
-        transition: 'all var(--t-fast)',
-        border: '1px solid var(--border-default)',
-        fontFamily: 'var(--font-sans)',
-        letterSpacing: '0.2px',
-        background: active ? 'var(--bg-elevated)' : 'var(--bg-surface)',
-        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-        borderColor: active ? 'var(--border-hover)' : 'var(--border-default)',
-      }}
-    >
-      {label}
-    </button>
-  )
+function idleLabel(state: SimulationState): string {
+  if (state.planPause.status === 'waiting') return 'Waiting for your yes'
+  if (state.phase === 'complete') return 'Sample run complete'
+  if (state.phase === 'planning') return 'Planning'
+  if (state.phase === 'reviewing') {
+    return state.pipeline.synthesize === 'idle' ? 'Reviewing results' : 'Synthesizing results'
+  }
+  if (state.phase === 'executing') {
+    if (state.completedCount === state.tasks.length) return 'Tasks done, review next'
+    const escalating = state.tasks.some(
+      t => t.status === 'failed' || (t.escalated && t.status !== 'done'),
+    )
+    return escalating ? 'Escalating after a failed attempt' : 'Between tasks'
+  }
+  return 'Not started'
 }
 
 // ── Mini Sparkline ──────────────────────────────────────────────────────────
@@ -203,7 +198,9 @@ function ServiceRow({ name, detail }: { name: string; detail: string }) {
 // ── Main Component ──────────────────────────────────────────────────────────
 
 export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionControlProps) {
-  const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d'>('24h')
+  const summary = summarizeAttempts(state.attempts)
+  const failedLabel = failedAttemptsLabel(summary)
+  const modelsUsed = new Set(state.attempts.map(a => a.model)).size
 
   // ── Derived data ────────────────────────────────────────────────────────
   const activeAgents = state.agents.filter(a => a.status === 'active')
@@ -214,11 +211,13 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
   const activeTask: DemoTask | null = state.tasks.find(t => t.status === 'in_progress') ?? null
   const isEscalating = activeTask?.escalated === true && activeTask?.status === 'in_progress'
 
-  // Sparkline data for metric cards
-  const activeSparkline = [0, 1, 2, 1, 3, 2, activeRuns]
-  const doneSparkline = [0, 0, 1, 2, 3, Math.max(0, state.completedCount - 1), state.completedCount].map(v => Math.max(0, v))
-  const costSparkline = [0.001, 0.003, 0.002, 0.005, 0.004, 0.008, state.totalCost].map(v => Math.max(0, v))
-  const latencySparkline = [1.2, 2.0, 1.5, 2.5, 1.8, 3.0, state.avgLatency].map(v => Math.max(0, v))
+  // Sparklines use recorded attempts only; they stay empty until there are some
+  const records = completedTaskRecords(state.attempts)
+  const doneSparkline = records.map((_, i) => i + 1)
+  const latencySparkline = records.map(r => r.duration)
+  const costSparkline = finishedAttempts(state.attempts).map((_, i, all) =>
+    all.slice(0, i + 1).reduce((sum, a) => sum + a.cost, 0),
+  )
 
   // Control-plane stages array
   const controlPlaneStages: { name: string; key: ControlPlaneStage }[] = [
@@ -267,9 +266,6 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
         </div>
 
         <div style={{ display: 'flex', gap: 'var(--sp-2)', alignItems: 'center' }}>
-          {(['24h', '7d', '30d'] as const).map(r => (
-            <TimeRangeBtn key={r} label={r} active={timeRange === r} onClick={() => setTimeRange(r)} />
-          ))}
           <button
             onClick={onNewRun}
             aria-label="Start a new run — restart the sprint simulation from the beginning"
@@ -294,32 +290,34 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
       {/* ── Metrics Grid (5 columns) ────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 'var(--sp-3)' }}>
         <StatCard
-          label="Active Runs"
-          value={String(activeRuns)}
+          label="Sample Run"
+          value="1"
           color="var(--rose-400)"
-          subText={activeRuns > 0 ? `${activeTasks.length} task${activeTasks.length !== 1 ? 's' : ''} running` : 'idle'}
-          sparkline={activeSparkline}
-          sparklineColor="var(--rose-500)"
+          subText={runPhaseLabel.toLowerCase()}
         />
         <StatCard
-          label="Completed"
-          value={String(state.completedCount)}
+          label="Tasks Done"
+          value={`${state.completedCount}/${state.tasks.length}`}
           color="var(--emerald-400)"
-          subText={state.completedCount > 0 ? `${state.completedCount} total` : 'none yet'}
+          subText={`${activeTasks.length} active now`}
           sparkline={doneSparkline}
           sparklineColor="var(--emerald-500)"
         />
         <StatCard
-          label="Success Rate"
-          value={state.completedCount > 0 ? `${state.successRate.toFixed(0)}%` : '--'}
+          label="Attempt Success"
+          value={summary.finished > 0 ? `${state.successRate.toFixed(0)}%` : '--'}
           color="var(--emerald-400)"
-          subText={state.completedCount > 0 ? `${state.completedCount} evaluated` : 'no data'}
+          subText={summary.finished > 0
+            ? `${summary.succeeded}/${summary.finished} attempts${failedLabel ? ` · ${failedLabel}` : ''}`
+            : 'no data yet'}
         />
         <StatCard
-          label="Cost (24h)"
+          label="Sample Run Cost"
           value={`$${state.totalCost.toFixed(2)}`}
           color="var(--gold-300)"
-          subText={state.totalCost > 0 ? `avg $${(state.totalCost / Math.max(state.completedCount, 1)).toFixed(3)}/run` : 'no data yet'}
+          subText={summary.finished > 0
+            ? `all attempts${summary.failed > 0 ? `, incl. $${summary.failedCost.toFixed(2)} failed` : ''}`
+            : 'no data yet'}
           sparkline={costSparkline}
           sparklineColor="var(--gold-400)"
         />
@@ -327,7 +325,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
           label="Avg Latency"
           value={state.avgLatency > 0 ? `${state.avgLatency.toFixed(1)}s` : '--'}
           color="var(--rose-400)"
-          subText={state.avgLatency > 0 ? 'across control plane' : 'no data yet'}
+          subText={state.avgLatency > 0 ? 'per task, first start to finish' : 'no data yet'}
           sparkline={latencySparkline}
           sparklineColor="var(--rose-400)"
         />
@@ -354,7 +352,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               animation: activeRuns > 0 ? 'pulse-live 2s ease-in-out infinite' : undefined,
               opacity: activeRuns > 0 ? 1 : 0.3,
             }} />
-            Run #{state.completedCount + activeRuns} · {runPhaseLabel}
+            Sample run · {runPhaseLabel}
           </div>
         </div>
 
@@ -409,7 +407,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
           <div style={{ fontSize: 14, fontWeight: 300, color: 'var(--text-primary)', lineHeight: 1.55 }}>
             {activeTask
               ? activeTask.name
-              : 'No active task -- system idle'}
+              : idleLabel(state)}
           </div>
         </div>
 
@@ -420,7 +418,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
                 { k: 'Agent', v: activeTask.agent || '--', cls: 'rose' as const },
                 { k: 'Model', v: activeTask.model || 'worker-standard', cls: 'mono' as const },
                 { k: 'Step', v: `${Math.floor(activeTask.stepsDone)}/${activeTask.steps}`, cls: 'mono' as const },
-                { k: 'Cost', v: activeTask.cost > 0 ? `$${activeTask.cost.toFixed(3)}` : '$--', cls: 'gold' as const },
+                { k: 'Cost so far', v: activeTask.cost > 0 ? `$${activeTask.cost.toFixed(3)}` : '$--', cls: 'gold' as const },
               ].map(({ k, v, cls }) => (
                 <span key={k} style={{ fontSize: 11, fontWeight: 300, color: 'var(--text-muted)' }}>
                   {k}{' '}
@@ -513,7 +511,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
             borderBottom: '1px solid var(--border-default)',
             marginBottom: 'var(--sp-1)',
           }}>
-            {['', 'Goal', 'Model', 'Tasks', 'Cost', 'Time'].map((h, i) => (
+            {['', 'Goal', 'Models', 'Tasks', 'Cost', 'Time'].map((h, i) => (
               <span key={i} style={{
                 fontSize: 10, fontWeight: 500,
                 color: 'var(--text-dim)',
@@ -544,13 +542,13 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
               animation: activeRuns > 0 ? 'pulse-live 2s ease-in-out infinite' : undefined,
             }} />
             <span style={{ fontWeight: 400, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Sprint 4 Demo Run
+              Sample run
             </span>
             <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
-              worker-standard
+              {modelsUsed}
             </span>
             <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 10.5, textAlign: 'right' }}>
-              {state.tasks.length}
+              {state.completedCount}/{state.tasks.length}
             </span>
             <span style={{ fontWeight: 400, color: 'var(--gold-300)', fontFamily: 'var(--font-mono)', fontSize: 10.5, textAlign: 'right' }}>
               ${state.totalCost.toFixed(2)}

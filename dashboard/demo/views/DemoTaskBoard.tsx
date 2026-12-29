@@ -9,7 +9,8 @@
  */
 
 import { useState } from 'react'
-import type { SimulationState, DemoTask, DemoTaskStatus } from '../data/types'
+import type { SimulationState, DemoAttempt, DemoTask, DemoTaskStatus } from '../data/types'
+import { describeAttempt, failedAttemptsLabel, summarizeAttempts } from '../data/metrics'
 
 // ── Column config ───────────────────────────────────────────────────────────
 
@@ -41,10 +42,11 @@ const STATUS_DOT: Record<DemoTaskStatus, { dotColor: string; label: string }> = 
 
 interface DemoTaskCardProps {
   task: DemoTask
+  failedLabel: string // past failures, separate from the current status
   onClick: () => void
 }
 
-function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
+function DemoTaskCard({ task, failedLabel, onClick }: DemoTaskCardProps) {
   const cfg = STATUS_DOT[task.status]
   const progress = task.steps > 0 ? (task.stepsDone / task.steps) * 100 : 0
 
@@ -146,6 +148,10 @@ function DemoTaskCard({ task, onClick }: DemoTaskCardProps) {
         {task.name}
       </div>
 
+      {failedLabel && (
+        <div style={{ fontSize: 11, color: 'var(--red-500)' }}>{failedLabel}</div>
+      )}
+
       {/* Meta row: agent + model */}
       <div style={{
         display: 'flex',
@@ -226,10 +232,11 @@ interface KanbanColumnProps {
   label: string
   color: string
   tasks: DemoTask[]
+  attempts: DemoAttempt[]
   onTaskClick: (task: DemoTask) => void
 }
 
-function KanbanColumn({ label, color, tasks, onTaskClick }: KanbanColumnProps) {
+function KanbanColumn({ label, color, tasks, attempts, onTaskClick }: KanbanColumnProps) {
   return (
     <div className="demo-kanban-column" style={{
       display: 'flex',
@@ -296,6 +303,9 @@ function KanbanColumn({ label, color, tasks, onTaskClick }: KanbanColumnProps) {
             <DemoTaskCard
               key={task.id}
               task={task}
+              failedLabel={failedAttemptsLabel(
+                summarizeAttempts(attempts.filter(a => a.taskId === task.id)),
+              )}
               onClick={() => onTaskClick(task)}
             />
           ))
@@ -309,10 +319,11 @@ function KanbanColumn({ label, color, tasks, onTaskClick }: KanbanColumnProps) {
 
 interface DetailPanelProps {
   task: DemoTask
+  attempts: DemoAttempt[]
   onClose: () => void
 }
 
-function DetailPanel({ task, onClose }: DetailPanelProps) {
+function DetailPanel({ task, attempts, onClose }: DetailPanelProps) {
   const statusColor = STATUS_DOT[task.status].dotColor
 
   return (
@@ -366,11 +377,11 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
       <div style={{ display: 'flex', flexDirection: 'column' as const, gap: 'var(--sp-4)' }}>
         {[
           { label: 'ID', value: `#${task.id}` },
-          { label: 'Status', value: task.status.replace('_', ' '), color: statusColor },
+          { label: 'Current status', value: task.status.replace('_', ' '), color: statusColor },
           { label: 'Agent', value: task.agent || '\u2014' },
           { label: 'Model', value: task.model || '\u2014' },
           { label: 'Steps', value: `${Math.floor(task.stepsDone)} / ${task.steps}` },
-          { label: 'Cost', value: task.cost > 0 ? `$${task.cost.toFixed(4)}` : '\u2014' },
+          { label: 'Cost, all attempts', value: task.cost > 0 ? `$${task.cost.toFixed(4)}` : '\u2014' },
         ].map(({ label, value, color }) => (
           <div key={label}>
             <div style={{
@@ -434,6 +445,34 @@ function DetailPanel({ task, onClose }: DetailPanelProps) {
                 </span>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Attempts: kept after a retry succeeds */}
+        {attempts.length > 0 && (
+          <div>
+            <div style={{
+              fontSize: 10,
+              color: 'var(--text-dim)',
+              textTransform: 'uppercase' as const,
+              letterSpacing: 1.5,
+              marginBottom: 6,
+              fontWeight: 500,
+            }}>
+              Attempts
+            </div>
+            {attempts.map(a => (
+              <div
+                key={a.attempt}
+                style={{
+                  fontSize: 12,
+                  lineHeight: 1.6,
+                  color: a.outcome === 'failed' ? 'var(--red-500)' : 'var(--text-secondary)',
+                }}
+              >
+                #{a.attempt} {describeAttempt(a)}
+              </div>
+            ))}
           </div>
         )}
 
@@ -514,6 +553,7 @@ export function DemoTaskBoard({ state }: DemoTaskBoardProps) {
     state.tasks.filter(t => t.status === status)
 
   const totalRunning = state.tasks.filter(t => t.status === 'in_progress').length
+  const failedLabel = failedAttemptsLabel(summarizeAttempts(state.attempts))
 
   return (
     <>
@@ -539,6 +579,7 @@ export function DemoTaskBoard({ state }: DemoTaskBoardProps) {
             {state.tasks.length} task{state.tasks.length !== 1 ? 's' : ''}
             {' \u00B7 '}
             {totalRunning} running
+            {failedLabel && ` · ${failedLabel}`}
           </div>
         </div>
 
@@ -550,6 +591,7 @@ export function DemoTaskBoard({ state }: DemoTaskBoardProps) {
               label={col.label}
               color={col.color}
               tasks={byStatus(col.key)}
+              attempts={state.attempts}
               onTaskClick={setSelectedTask}
             />
           ))}
@@ -570,7 +612,8 @@ export function DemoTaskBoard({ state }: DemoTaskBoardProps) {
             }}
           />
           <DetailPanel
-            task={selectedTask}
+            task={state.tasks.find(t => t.id === selectedTask.id) ?? selectedTask}
+            attempts={state.attempts.filter(a => a.taskId === selectedTask.id)}
             onClose={() => setSelectedTask(null)}
           />
         </>

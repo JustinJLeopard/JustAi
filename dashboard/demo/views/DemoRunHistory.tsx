@@ -6,6 +6,7 @@
  */
 
 import type { SimulationState, DemoEvent } from '../data/types'
+import { failedAttemptsLabel, summarizeAttempts } from '../data/metrics'
 
 // ── Props ───────────────────────────────────────────────────────────────────
 
@@ -97,7 +98,9 @@ function EventRow({ event }: { event: DemoEvent }) {
 export function DemoRunHistory({ state }: DemoRunHistoryProps) {
   const isRunning = state.phase !== 'idle' && state.phase !== 'complete'
   const isDone = state.phase === 'complete'
-  const progressPct = (state.completedCount / 8) * 100
+  const taskCount = state.tasks.length
+  const progressPct = taskCount ? (state.completedCount / taskCount) * 100 : 0
+  const summary = summarizeAttempts(state.attempts)
 
   // Reverse events for newest-first display
   const reversedEvents = [...state.events].reverse()
@@ -126,7 +129,7 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
             fontWeight: 300,
           }}
         >
-          {isRunning ? '1 run active' : isDone ? '1 run completed' : 'No runs yet'}
+          {isRunning ? '1 sample run active' : isDone ? '1 sample run completed' : 'Sample run not started'}
         </div>
       </div>
 
@@ -164,7 +167,7 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
                 marginBottom: 4,
               }}
             >
-              Sprint Run
+              Sample Run
             </div>
             <div
               style={{
@@ -283,17 +286,37 @@ export function DemoRunHistory({ state }: DemoRunHistoryProps) {
             <span
               style={{
                 fontWeight: 400,
-                color: state.completedCount === 8 ? 'var(--emerald-400)' : 'var(--text-secondary)',
+                color: isDone ? 'var(--emerald-400)' : 'var(--text-secondary)',
                 fontFamily: 'var(--font-mono)',
                 fontSize: 11,
               }}
             >
-              {state.completedCount}/8
+              {state.completedCount}/{taskCount}
             </span>
           </span>
 
           <span style={{ fontWeight: 300, color: 'var(--text-muted)' }}>
-            Cost{' '}
+            Attempts{' '}
+            <span
+              style={{
+                fontWeight: 400,
+                color: 'var(--text-secondary)',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 11,
+              }}
+            >
+              {summary.finished > 0 ? `${summary.succeeded}/${summary.finished} succeeded` : '--'}
+            </span>
+          </span>
+
+          {summary.failed > 0 && (
+            <span style={{ fontWeight: 400, color: 'var(--red-500)' }}>
+              {failedAttemptsLabel(summary)}
+            </span>
+          )}
+
+          <span style={{ fontWeight: 300, color: 'var(--text-muted)' }}>
+            Sample run cost{' '}
             <span
               style={{
                 fontWeight: 400,

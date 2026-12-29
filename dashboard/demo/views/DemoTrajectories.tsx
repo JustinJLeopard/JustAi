@@ -9,8 +9,9 @@
  */
 
 import { useState, useMemo } from 'react'
-import type { SimulationState, DemoTask } from '../data/types'
-import { TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
+import type { SimulationState, DemoAttempt, DemoTask } from '../data/types'
+import { GENERIC_COMMANDS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
+import { describeAttempt, failedAttemptsLabel, summarizeAttempts, taskRecord } from '../data/metrics'
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
@@ -33,16 +34,9 @@ function mockFileSize(task: DemoTask): number {
   return task.steps * 2.4 + 8.1 // KB
 }
 
-function mockTimestamp(task: DemoTask, baseElapsed: number): Date {
-  const idx = parseInt(task.id.replace('task-', ''), 10) || 1
-  const d = new Date()
-  d.setMinutes(d.getMinutes() - Math.max(0, 60 - baseElapsed) + idx * 2)
-  return d
-}
-
 function mockAnalysis(task: DemoTask): string {
   const analyses: Record<string, string> = {
-    'task-1': 'Schema design task completed efficiently by orchestrator-planner. The agent created 4 PostgreSQL tables with 12 indexes following a schema-first approach, reducing downstream integration failures. No escalation needed.',
+    'task-1': 'Schema design task completed efficiently by orchestrator-planner. The agent created 4 PostgreSQL tables with 12 indexes following a schema-first approach. No escalation needed.',
     'task-2': 'Ingestion API implemented by mini-swe-agent-1 with both REST and WebSocket endpoints. Batch support and rate limiting at 10k events/min were implemented correctly. Validated against 50k test events with zero data loss.',
     'task-3': 'Segmentation engine completed with both rule-based filters and k-means clustering. Six pre-built segments defined. Builder API response time under 200ms meets the performance requirement.',
     'task-4': 'This task required escalation from worker-standard to orchestrator-large after the initial agent exceeded its context window on Recharts v3 heatmap configuration. The escalated agent identified a CSS Grid approach instead of ResponsiveContainer, successfully completing all 5 chart types.',
@@ -53,13 +47,6 @@ function mockAnalysis(task: DemoTask): string {
   }
   return analyses[task.id] || `Task "${task.name}" completed successfully in ${task.steps} steps.`
 }
-
-const GENERIC_COMMANDS = [
-  { step: 1, tool: 'bash', command: 'ls -la src/', result: 'rc=0' },
-  { step: 2, tool: 'bash', command: 'cat requirements.txt', result: 'rc=0' },
-  { step: 3, tool: 'write', command: 'write src/module.ts', result: 'rc=0' },
-  { step: 4, tool: 'bash', command: 'npm test -- --testPathPattern module', result: 'rc=0' },
-]
 
 // ── Shared sub-components (matching TrajectoryViewer.tsx patterns) ───────────
 
@@ -194,7 +181,8 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
           {doneTasks.map(task => {
             const active = selectedId === task.id
             const fileName = taskToFileName(task)
-            const ts = mockTimestamp(task, state.elapsed)
+            const record = taskRecord(state.attempts, task.id)
+            const failedLabel = failedAttemptsLabel(summarizeAttempts(record?.attempts ?? []))
             const size = mockFileSize(task)
 
             return (
@@ -230,9 +218,10 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
                     {fileName}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--text-tertiary)', marginTop: 2 }}>
-                    {ts.toLocaleDateString()} {ts.toLocaleTimeString()}
+                    {record ? `finished at ${record.endedAt.toFixed(1)}s` : 'not finished'}
                     {' \u2014 '}
                     {size.toFixed(0)}KB
+                    {failedLabel && ` · ${failedLabel}`}
                   </div>
                 </div>
               </button>
@@ -243,13 +232,13 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
         {/* ── Right Panel — Content Area ────────────────────────────────── */}
         <div className="demo-trajectory-content">
           {mode === 'post-mortem' && (
-            <PostMortemPanel task={selectedTask} elapsed={state.elapsed} />
+            <PostMortemPanel task={selectedTask} attempts={state.attempts} elapsed={state.elapsed} />
           )}
           {mode === 'learning' && (
             <LearningPanel task={selectedTask} />
           )}
           {mode === 'audit' && (
-            <AuditPanel task={selectedTask} />
+            <AuditPanel task={selectedTask} attempts={state.attempts} />
           )}
         </div>
       </div>
@@ -261,14 +250,30 @@ export function DemoTrajectories({ state }: DemoTrajectoriesProps) {
 // MODE 1: POST-MORTEM
 // ═════════════════════════════════════════════════════════════════════════════════
 
-function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: number }) {
+function PostMortemPanel({ task, attempts, elapsed }: {
+  task: DemoTask | null
+  attempts: DemoAttempt[]
+  elapsed: number
+}) {
   if (!task) {
     return <EmptyState message="Select a trajectory to analyze" />
   }
 
-  // Get commands for this task from TRAJECTORY_COMMANDS, or fall back to generics
-  const taskCommands = TRAJECTORY_COMMANDS.filter(c => c.taskId === task.id)
-  const hasRealCommands = taskCommands.length > 0
+  const record = taskRecord(attempts, task.id)
+
+  // Scripted commands recorded by now, or the generic sample for other tasks
+  const scripted = TRAJECTORY_COMMANDS.filter(c => c.taskId === task.id)
+  const isGeneric = scripted.length === 0
+  const commands: {
+    step: number
+    tool: string
+    command: string
+    output: string
+    returnCode: number
+    timestamp: number | null
+  }[] = isGeneric
+    ? GENERIC_COMMANDS.map(c => ({ ...c, timestamp: null }))
+    : scripted.filter(c => c.timestamp <= elapsed).map(c => ({ ...c, tool: 'bash' }))
 
   const statusColor = task.status === 'done'
     ? 'var(--emerald-400)'
@@ -312,6 +317,13 @@ function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: nu
         </div>
         <MetaTag label="API Calls" value={String(task.steps)} />
         <MetaTag label="Status" value={task.status} color={statusColor} />
+        {record && <MetaTag label="First start to finish" value={`${record.duration.toFixed(1)}s`} />}
+        {record && record.attempts.length > 1 && (
+          <MetaTag
+            label="Attempts"
+            value={`${record.attempts.length} (${failedAttemptsLabel(summarizeAttempts(record.attempts))})`}
+          />
+        )}
         <MetaTag label="Cost" value={`$${task.cost.toFixed(4)}`} color="var(--gold-300)" />
         <MetaTag label="Version" value="2.2.8" />
       </div>
@@ -332,12 +344,9 @@ function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: nu
 
       {/* Command Replay */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <SectionLabel>Command Replay</SectionLabel>
-        {(hasRealCommands ? taskCommands : GENERIC_COMMANDS).map((cmd, i) => {
-          const stepNum = hasRealCommands ? (cmd as typeof taskCommands[number]).step : (cmd as typeof GENERIC_COMMANDS[number]).step
-          const command = hasRealCommands ? (cmd as typeof taskCommands[number]).command : (cmd as typeof GENERIC_COMMANDS[number]).command
-          const result = hasRealCommands ? (cmd as typeof taskCommands[number]).output : (cmd as typeof GENERIC_COMMANDS[number]).result
-          const tool = hasRealCommands ? 'bash' : (cmd as typeof GENERIC_COMMANDS[number]).tool
+        <SectionLabel>{isGeneric ? 'Command Replay (generic sample)' : 'Command Replay'}</SectionLabel>
+        {commands.map((cmd, i) => {
+          const { step: stepNum, tool, command, output: result, returnCode, timestamp } = cmd
 
           return (
             <div
@@ -383,15 +392,24 @@ function PostMortemPanel({ task, elapsed }: { task: DemoTask | null; elapsed: nu
 
                 {/* Result indicator */}
                 <span style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
-                  color: 'var(--emerald-400)',
+                  display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
+                  gap: 2, flexShrink: 0,
+                  fontFamily: 'var(--font-mono)', fontSize: 10,
                 }}>
-                  rc=0
+                  <span style={{
+                    fontWeight: 600,
+                    color: returnCode === 0 ? 'var(--emerald-400)' : 'var(--red-500)',
+                  }}>
+                    rc={returnCode}
+                  </span>
+                  {timestamp !== null && (
+                    <span style={{ color: 'var(--text-tertiary)' }}>{timestamp.toFixed(1)}s</span>
+                  )}
                 </span>
               </div>
 
               {/* Output (if present) */}
-              {result && result !== 'rc=0' && (
+              {result && (
                 <div style={{
                   padding: '8px 16px 10px',
                   borderTop: '1px solid var(--border-subtle)',
@@ -435,7 +453,7 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
           borderLeft: '3px solid rgba(168, 85, 247, 0.7)',
           borderRadius: 'var(--r-md)', padding: '18px 22px',
         }}>
-          <SectionLabel>Matched Pattern</SectionLabel>
+          <SectionLabel>Sample matched pattern</SectionLabel>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
             {/* Pattern Name */}
@@ -505,7 +523,7 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
                 benefit from ReadableStream-based streaming instead of buffered responses.
                 PDF generation via Puppeteer dashboard snapshots was 3x faster than DOM-to-PDF
                 conversion. These patterns were applied to enrich the task context before execution,
-                reducing steps from an estimated 22 to 16 and cost from $0.31 to $0.19.
+                with an illustrative baseline of 22 steps and $0.31 for comparison.
               </div>
             </div>
           </div>
@@ -519,8 +537,8 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
           <SectionLabel>Context Enrichment Applied</SectionLabel>
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginTop: 8 }}>
             <MetaTag label="Trajectories Matched" value="3" />
-            <MetaTag label="Steps Saved" value="6" color="var(--emerald-400)" />
-            <MetaTag label="Cost Saved" value="$0.12" color="var(--gold-300)" />
+            <MetaTag label="Recorded Steps" value={String(task.steps)} color="var(--emerald-400)" />
+            <MetaTag label="Recorded Cost" value={`$${task.cost.toFixed(2)}`} color="var(--gold-300)" />
             <MetaTag label="Pattern Confidence" value="92%" color="var(--violet-400)" />
           </div>
         </div>
@@ -548,19 +566,34 @@ function LearningPanel({ task }: { task: DemoTask | null }) {
 // MODE 3: AUDIT
 // ═════════════════════════════════════════════════════════════════════════════════
 
-function AuditPanel({ task }: { task: DemoTask | null }) {
+function AuditPanel({ task, attempts }: { task: DemoTask | null; attempts: DemoAttempt[] }) {
   if (!task) {
     return <EmptyState message="Select a trajectory to audit" />
   }
 
   const tokenCount = task.steps * 1200
-  const executionTime = (task.steps * 0.8 + 2.5).toFixed(1)
+  const record = taskRecord(attempts, task.id)
+  const retryRows = record && record.attempts.length > 1
+    ? [
+        ...record.attempts.map(a => ({
+          label: `Attempt ${a.attempt} only`,
+          value: describeAttempt(a),
+          color: a.outcome === 'failed' ? 'var(--red-500)' : 'var(--text-primary)',
+        })),
+        { label: 'Retry gap', value: `${record.retryGap.toFixed(1)}s`, color: 'var(--text-primary)' },
+      ]
+    : []
 
   const auditRows: { label: string; value: string; color: string }[] = [
     { label: 'Model Used', value: task.model || 'worker-standard', color: 'var(--text-primary)' },
     { label: 'Token Count', value: tokenCount.toLocaleString(), color: 'var(--text-primary)' },
-    { label: 'Total Cost', value: `$${task.cost.toFixed(4)}`, color: 'var(--gold-300)' },
-    { label: 'Execution Time', value: `${executionTime}s`, color: 'var(--text-primary)' },
+    { label: 'Total Cost, all attempts', value: `$${task.cost.toFixed(4)}`, color: 'var(--gold-300)' },
+    {
+      label: 'Duration, first start to finish',
+      value: record ? `${record.duration.toFixed(1)}s` : '--',
+      color: 'var(--text-primary)',
+    },
+    ...retryRows,
     { label: 'Safety Check', value: 'Passed', color: 'var(--emerald-400)' },
     { label: 'Scope Compliance', value: 'Within bounds', color: 'var(--emerald-400)' },
   ]
