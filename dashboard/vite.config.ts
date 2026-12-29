@@ -2,7 +2,7 @@ import { defineConfig, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import fs from 'fs'
-import { previewPauseEnabled } from './demo/previewFlag'
+import { planPauseEnabled } from './demo/planPauseFlag'
 
 // Serve trajectory .traj.json files when JUSTAI_TRAJ_DIR is configured.
 function trajectoriesPlugin(): Plugin {
@@ -65,9 +65,8 @@ export default defineConfig({
   plugins: [react(), trajectoriesPlugin()],
   base: './',
   define: {
-    // Preview-only planning pause in the demo. Off in production and in tests,
-    // where the pause is switched on explicitly.
-    __JUSTAI_PLAN_PAUSE__: JSON.stringify(!process.env.VITEST && previewPauseEnabled(process.env)),
+    // Tests switch the pause on explicitly.
+    __JUSTAI_PLAN_PAUSE__: JSON.stringify(!process.env.VITEST && planPauseEnabled(process.env)),
   },
   resolve: {
     alias: {

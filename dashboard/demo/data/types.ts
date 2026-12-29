@@ -62,7 +62,7 @@ export interface DemoAttempt {
   cost: number
 }
 
-/** Preview-only hold at the planning boundary; 'off' in normal builds. */
+/** Hold at the planning boundary, or 'off' when disabled. */
 export type PlanPause =
   | { status: 'off' | 'armed' | 'done' }
   | { status: 'waiting'; resumeAt: number | null; remainingMs: number }

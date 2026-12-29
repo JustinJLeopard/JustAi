@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SprintBar } from '../components/SprintBar'
 import { PLAN_PAUSE_MS } from '../hooks/previewPause'
 import { useSimulation } from '../hooks/useSimulation'
-import { previewPauseEnabled } from '../previewFlag'
+import { planPauseEnabled } from '../planPauseFlag'
 import { DemoRunHistory } from '../views/DemoRunHistory'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -16,12 +16,11 @@ afterEach(() => {
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 const noop = () => {}
 
-it('is on for previews or a local opt-in, and never in production', () => {
-  expect(previewPauseEnabled({})).toBe(false)
-  expect(previewPauseEnabled({ VERCEL_ENV: 'preview' })).toBe(true)
-  expect(previewPauseEnabled({ JUSTAI_PLAN_PAUSE: '1' })).toBe(true)
-  expect(previewPauseEnabled({ VERCEL_ENV: 'production' })).toBe(false)
-  expect(previewPauseEnabled({ VERCEL_ENV: 'production', JUSTAI_PLAN_PAUSE: '1' })).toBe(false)
+it('is on for Vercel deployments or a local opt-in', () => {
+  expect(planPauseEnabled({})).toBe(false)
+  expect(planPauseEnabled({ VERCEL_ENV: 'preview' })).toBe(true)
+  expect(planPauseEnabled({ JUSTAI_PLAN_PAUSE: '1' })).toBe(true)
+  expect(planPauseEnabled({ VERCEL_ENV: 'production' })).toBe(true)
 })
 
 it('leaves the normal script alone by default', () => {
@@ -48,7 +47,7 @@ it('holds scripted time at the planning boundary, then resumes by itself', () =>
   render(<DemoRunHistory state={result.current.state} />)
   const log = within(screen.getByRole('region', { name: 'Event Log' }))
   expect(log.getByText(/^Plan ready: 8 tasks/)).toBeInTheDocument()
-  expect(log.getByText(/^Waiting for your yes/)).toBeInTheDocument()
+  expect(log.getByText('Waiting for your yes: plan ready. The demo goes on by itself.')).toBeInTheDocument()
 
   advance(PLAN_PAUSE_MS - 100)
   expect(result.current.state).toMatchObject({ elapsed: 0.6, planPause: { status: 'waiting' } })
