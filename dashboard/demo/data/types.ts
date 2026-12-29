@@ -64,8 +64,9 @@ export interface DemoAttempt {
 
 /** Hold at the planning boundary, or 'off' when disabled. */
 export type PlanPause =
-  | { status: 'off' | 'armed' | 'done' }
+  | { status: 'off' | 'armed' }
   | { status: 'waiting'; resumeAt: number | null; remainingMs: number }
+  | { status: 'done'; response: 'visitor' | 'timeout' }
 
 export interface DemoMemoryEntry {
   id: string

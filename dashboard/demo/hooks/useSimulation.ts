@@ -31,7 +31,7 @@ import {
   TIMELINE,
 } from '../data/sprint-timeline'
 import { completedTaskRecords, runSummaryText, summarizeAttempts, taskCost } from '../data/metrics'
-import { PLAN_PAUSE_ENABLED, setPlaybackPaused, startPlanPause, stepPlanPause } from './previewPause'
+import { finishPlanPause, PLAN_PAUSE_ENABLED, setPlaybackPaused, startPlanPause, stepPlanPause } from './previewPause'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -277,6 +277,7 @@ function animateStepProgress(tasks: DemoTask[], speed: SpeedMultiplier): DemoTas
 // ── Hook Interface ───────────────────────────────────────────────────────────
 
 export interface SimulationControls {
+  approvePlan: () => void
   play: () => void
   pause: () => void
   togglePlayPause: () => void
@@ -364,6 +365,11 @@ export function useSimulation(
 
   // ── Controls ─────────────────────────────────────────────────────────────
 
+  const approvePlan = useCallback(() => {
+    const now = performance.now()
+    setState(prev => finishPlanPause(prev, now))
+  }, [])
+
   const play = useCallback(() => {
     const now = performance.now()
     setState(prev => {
@@ -407,6 +413,6 @@ export function useSimulation(
 
   return {
     state,
-    controls: { play, pause, togglePlayPause, setSpeed, reset, replay },
+    controls: { approvePlan, play, pause, togglePlayPause, setSpeed, reset, replay },
   }
 }

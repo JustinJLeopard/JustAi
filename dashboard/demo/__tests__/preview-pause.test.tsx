@@ -1,10 +1,10 @@
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { SprintBar } from '../components/SprintBar'
 import { PLAN_PAUSE_MS } from '../hooks/previewPause'
 import { useSimulation } from '../hooks/useSimulation'
 import { planPauseEnabled } from '../planPauseFlag'
+import { DemoMissionControl } from '../views/DemoMissionControl'
 import { DemoRunHistory } from '../views/DemoRunHistory'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -15,6 +15,48 @@ afterEach(() => {
 
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 const noop = () => {}
+
+it('shows a folded sample plan and accepts the visitor’s yes', () => {
+  function Mission() {
+    const { state, controls } = useSimulation({ planPause: true })
+    return <DemoMissionControl state={state} onNavigate={noop} onNewRun={controls.replay}
+      onApprovePlan={controls.approvePlan} />
+  }
+  render(<Mission />)
+  advance(600)
+  const plan = screen.getByText('Sample plan (8 tasks)', { selector: 'summary' })
+  expect(plan.parentElement).not.toHaveAttribute('open')
+  fireEvent.click(plan)
+  expect(plan.parentElement).toHaveAttribute('open')
+  expect(within(plan.parentElement!).getAllByRole('listitem')).toHaveLength(8)
+  const yes = screen.getByRole('button', { name: 'Yes, go' })
+  fireEvent.click(yes)
+  expect(screen.getByText('You said yes.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Yes, go' })).not.toBeInTheDocument()
+})
+
+it('records one visitor response and one first-task attempt after duplicate calls', () => {
+  const { result } = renderHook(() => useSimulation({ planPause: true }))
+  advance(600)
+  act(() => {
+    result.current.controls.approvePlan()
+    result.current.controls.approvePlan()
+  })
+  advance(1900)
+  expect(result.current.state.events.filter(e => e.detail.startsWith('You said yes.'))).toHaveLength(1)
+  expect(result.current.state.attempts.filter(a => a.taskId === 'task-1')).toHaveLength(1)
+})
+
+it('records a timeout as demo continuation, with no approval', () => {
+  const { result } = renderHook(() => useSimulation({ planPause: true }))
+  advance(600 + PLAN_PAUSE_MS)
+  expect(result.current.state.planPause).toMatchObject({ status: 'done', response: 'timeout' })
+  const actions = result.current.state.events.map(e => e.detail)
+  expect(actions.filter(line => line.includes(
+    'Nobody clicked, so the demo goes on. In a real run, steps that need your approval wait for your yes.',
+  ))).toHaveLength(1)
+  expect(actions.some(line => line.startsWith('You said yes.'))).toBe(false)
+})
 
 it('is on for Vercel deployments or a local opt-in', () => {
   expect(planPauseEnabled({})).toBe(false)
@@ -41,7 +83,8 @@ it('holds scripted time at the planning boundary, then resumes by itself', () =>
   })
 
   render(
-    <SprintBar state={result.current.state} onPlay={noop} onPause={noop} onSetSpeed={noop} onReplay={noop} />,
+    <DemoMissionControl state={result.current.state} onNavigate={noop}
+      onNewRun={noop} onApprovePlan={noop} />,
   )
   expect(screen.getByRole('status')).toHaveTextContent('Waiting for your yes')
   render(<DemoRunHistory state={result.current.state} />)
@@ -91,9 +134,22 @@ it('uses real elapsed time when browser callbacks arrive late', () => {
   advance(600)
   expect(result.current.state.planPause.status).toBe('waiting')
 
-  now.mockReturnValue(3600)
+  now.mockReturnValue(600 + PLAN_PAUSE_MS)
   advance(100)
   expect(result.current.state.planPause.status).toBe('done')
   advance(100)
   expect(result.current.state).toMatchObject({ phase: 'executing', elapsed: 0.7 })
+})
+
+it('records a late click as a timeout even before the next browser tick', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(600)
+  const { result } = renderHook(() => useSimulation({ planPause: true }))
+  advance(600)
+  now.mockReturnValue(600 + PLAN_PAUSE_MS)
+  act(() => {
+    result.current.controls.approvePlan()
+    result.current.controls.approvePlan()
+  })
+  expect(result.current.state.planPause).toEqual({ status: 'done', response: 'timeout' })
+  expect(result.current.state.events.filter(e => e.detail.startsWith('Nobody clicked'))).toHaveLength(1)
 })

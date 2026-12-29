@@ -34,7 +34,6 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
   const isComplete = phase === 'complete'
   const isIdle = phase === 'idle'
   const isRunning = !paused && !isComplete && !isIdle
-  const isWaiting = state.planPause.status === 'waiting'
   const taskCount = state.tasks.length
   const progress = taskCount ? completedCount / taskCount : 0
 
@@ -78,24 +77,6 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
       >
         {SPRINT_GOAL}
       </span>
-
-      {isWaiting && (
-        <span
-          role="status"
-          style={{
-            fontSize: 12,
-            fontWeight: 500,
-            color: 'var(--amber-500)',
-            background: 'rgba(245,158,11,0.12)',
-            border: '1px solid rgba(245,158,11,0.3)',
-            padding: '4px 10px',
-            borderRadius: 6,
-            lineHeight: '16px',
-          }}
-        >
-          Waiting for your yes
-        </span>
-      )}
 
       {/* Progress bar */}
       <div

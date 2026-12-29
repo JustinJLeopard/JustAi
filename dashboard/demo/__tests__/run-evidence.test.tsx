@@ -147,7 +147,7 @@ it('uses attempt data for the final quality figure', () => {
 it('names gaps by what is happening and has no time range control', () => {
   const result = runTo(32.5)
   const view = render(
-    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />,
+    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} />,
   )
   expect(screen.getByText('Between tasks')).toBeInTheDocument()
   expect(screen.getByText('Sample Run Cost')).toBeInTheDocument()
@@ -155,22 +155,22 @@ it('names gaps by what is happening and has no time range control', () => {
   expect(screen.queryByText(/\/run/)).toBeNull()
 
   advance(24.5)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} />)
   expect(screen.getByText('Sample run · Reviewing results')).toBeInTheDocument()
 })
 
 it('shows claimed work and the end of synthesis before the run completes', () => {
   const result = runTo(8.5)
-  const view = render(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  const view = render(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} />)
   expect(screen.getByText('Starting claimed tasks')).toBeInTheDocument()
   expect(screen.getByText('2 active now')).toBeInTheDocument()
   expect(screen.queryByText('Between tasks')).toBeNull()
 
   advance(49.5)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} />)
   expect(screen.getByText('Sample run · Synthesizing results')).toBeInTheDocument()
   advance(1)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} />)
   expect(screen.getByText('Sample run · Synthesis complete')).toBeInTheDocument()
   expect(screen.queryByText('Synthesizing results')).toBeNull()
 })
