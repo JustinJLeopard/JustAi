@@ -31,7 +31,7 @@ import {
   TIMELINE,
 } from '../data/sprint-timeline'
 import { completedTaskRecords, runSummaryText, summarizeAttempts, taskCost } from '../data/metrics'
-import { PLAN_PAUSE_ENABLED, startPlanPause, stepPlanPause } from './previewPause'
+import { PLAN_PAUSE_ENABLED, setPlaybackPaused, startPlanPause, stepPlanPause } from './previewPause'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -78,7 +78,7 @@ function initialState(planPause: boolean): SimulationState {
     memories: [],
     events: [],
     attempts: [],
-    planPause: { status: planPause ? 'armed' : 'off', remainingMs: 0 },
+    planPause: { status: planPause ? 'armed' : 'off' },
     totalCost: 0,
     avgLatency: 0,
     successRate: 0,
@@ -305,12 +305,13 @@ export function useSimulation(
   // produces the same result.
 
   const tick = useCallback(() => {
+    const now = performance.now()
     setState(prev => {
       if (prev.paused || prev.phase === 'idle' || prev.phase === 'complete') {
         return prev
       }
 
-      const held = stepPlanPause(prev, TICK_INTERVAL_MS)
+      const held = stepPlanPause(prev, now)
       if (held) return held
 
       // Advance elapsed time
@@ -333,7 +334,7 @@ export function useSimulation(
             next = applyAction(next, action, entry.time)
           }
           if (next.planPause.status === 'armed' && next.pipeline.plan === 'done') {
-            return startPlanPause(next, entry.time)
+            return startPlanPause(next, entry.time, now)
           }
         }
       }
@@ -364,19 +365,22 @@ export function useSimulation(
   // ── Controls ─────────────────────────────────────────────────────────────
 
   const play = useCallback(() => {
+    const now = performance.now()
     setState(prev => {
       if (prev.phase === 'idle') {
         return { ...prev, paused: false, phase: 'planning' as SimPhase }
       }
-      return { ...prev, paused: false }
+      return setPlaybackPaused(prev, false, now)
     })
   }, [])
 
   const pause = useCallback(() => {
-    setState(prev => ({ ...prev, paused: true }))
+    const now = performance.now()
+    setState(prev => setPlaybackPaused(prev, true, now))
   }, [])
 
   const togglePlayPause = useCallback(() => {
+    const now = performance.now()
     setState(prev => {
       if (prev.phase === 'idle') {
         return { ...prev, paused: false, phase: 'planning' as SimPhase }
@@ -384,7 +388,7 @@ export function useSimulation(
       if (prev.phase === 'complete') {
         return prev
       }
-      return { ...prev, paused: !prev.paused }
+      return setPlaybackPaused(prev, !prev.paused, now)
     })
   }, [])
 

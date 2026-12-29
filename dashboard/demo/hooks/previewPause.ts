@@ -17,11 +17,11 @@ export const PLAN_PAUSE_ENABLED: boolean =
 /** Real milliseconds, independent of the playback speed. */
 export const PLAN_PAUSE_MS = 3000
 
-export function startPlanPause(state: SimulationState, at: number): SimulationState {
+export function startPlanPause(state: SimulationState, at: number, now: number): SimulationState {
   return {
     ...state,
     elapsed: at,
-    planPause: { status: 'waiting', remainingMs: PLAN_PAUSE_MS },
+    planPause: { status: 'waiting', resumeAt: now + PLAN_PAUSE_MS, remainingMs: PLAN_PAUSE_MS },
     events: [
       ...state.events,
       {
@@ -33,14 +33,19 @@ export function startPlanPause(state: SimulationState, at: number): SimulationSt
   }
 }
 
-/** Tick the real-time countdown without moving the simulation clock. */
-export function stepPlanPause(state: SimulationState, tickMs: number): SimulationState | null {
-  if (state.planPause.status !== 'waiting') return null
-  const left = state.planPause.remainingMs - tickMs
-  return {
-    ...state,
-    planPause: left > 0
-      ? { status: 'waiting', remainingMs: left }
-      : { status: 'done', remainingMs: 0 },
-  }
+/** Hold simulated time until the monotonic deadline. */
+export function stepPlanPause(state: SimulationState, now: number): SimulationState | null {
+  const wait = state.planPause
+  if (wait.status !== 'waiting') return null
+  if (wait.resumeAt === null || now < wait.resumeAt) return state
+  return { ...state, planPause: { status: 'done' } }
+}
+
+export function setPlaybackPaused(state: SimulationState, paused: boolean, now: number): SimulationState {
+  if (paused === state.paused) return state
+  const wait = state.planPause
+  if (wait.status !== 'waiting') return { ...state, paused }
+  const remainingMs = wait.resumeAt === null ? wait.remainingMs : Math.max(0, wait.resumeAt - now)
+  const resumeAt = paused ? null : now + remainingMs
+  return { ...state, paused, planPause: { ...wait, resumeAt, remainingMs } }
 }

@@ -8,7 +8,10 @@ import { previewPauseEnabled } from '../previewFlag'
 import { DemoRunHistory } from '../views/DemoRunHistory'
 
 beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
 
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 const noop = () => {}
@@ -81,4 +84,17 @@ it('keeps pause, speed and replay coherent during the hold', () => {
   advance(600)
   expect(result.current.state.planPause.status).toBe('waiting')
   expect(result.current.state.events.filter(e => e.detail.startsWith('Waiting for your yes'))).toHaveLength(1)
+})
+
+it('uses real elapsed time when browser callbacks arrive late', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(600)
+  const { result } = renderHook(() => useSimulation({ planPause: true }))
+  advance(600)
+  expect(result.current.state.planPause.status).toBe('waiting')
+
+  now.mockReturnValue(3600)
+  advance(100)
+  expect(result.current.state.planPause.status).toBe('done')
+  advance(100)
+  expect(result.current.state).toMatchObject({ phase: 'executing', elapsed: 0.7 })
 })

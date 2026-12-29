@@ -28,14 +28,18 @@ function idleLabel(state: SimulationState): string {
   if (state.phase === 'complete') return 'Sample run complete'
   if (state.phase === 'planning') return 'Planning'
   if (state.phase === 'reviewing') {
-    return state.pipeline.synthesize === 'idle' ? 'Reviewing results' : 'Synthesizing results'
+    if (state.pipeline.synthesize === 'active') return 'Synthesizing results'
+    if (state.pipeline.synthesize === 'done') return 'Synthesis complete'
+    return 'Reviewing results'
   }
   if (state.phase === 'executing') {
     if (state.completedCount === state.tasks.length) return 'Tasks done, review next'
     const escalating = state.tasks.some(
       t => t.status === 'failed' || (t.escalated && t.status !== 'done'),
     )
-    return escalating ? 'Escalating after a failed attempt' : 'Between tasks'
+    if (escalating) return 'Escalating after a failed attempt'
+    if (state.tasks.some(t => t.status === 'claimed')) return 'Starting claimed tasks'
+    return 'Between tasks'
   }
   return 'Not started'
 }
@@ -234,7 +238,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun }: DemoMissionC
     state.phase === 'complete' ? 'Complete' :
     state.phase === 'planning' ? 'Planning' :
     state.phase === 'executing' ? 'Executing' :
-    state.phase === 'reviewing' ? 'Reviewing' :
+    state.phase === 'reviewing' ? idleLabel(state) :
     'Active'
 
   // Progress bar

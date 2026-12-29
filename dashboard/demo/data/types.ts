@@ -63,10 +63,9 @@ export interface DemoAttempt {
 }
 
 /** Preview-only hold at the planning boundary; 'off' in normal builds. */
-export interface PlanPause {
-  status: 'off' | 'armed' | 'waiting' | 'done'
-  remainingMs: number // real time, not simulated
-}
+export type PlanPause =
+  | { status: 'off' | 'armed' | 'done' }
+  | { status: 'waiting'; resumeAt: number | null; remainingMs: number }
 
 export interface DemoMemoryEntry {
   id: string
