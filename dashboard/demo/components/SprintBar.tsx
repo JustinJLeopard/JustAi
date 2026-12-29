@@ -34,7 +34,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
   const isComplete = phase === 'complete'
   const isIdle = phase === 'idle'
   const isRunning = !paused && !isComplete && !isIdle
-  const isWaiting = state.planPause.status === 'waiting' // preview builds only
+  const isWaiting = state.planPause.status === 'waiting'
   const taskCount = state.tasks.length
   const progress = taskCount ? completedCount / taskCount : 0
 

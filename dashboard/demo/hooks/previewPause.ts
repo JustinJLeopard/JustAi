@@ -1,9 +1,8 @@
 /**
- * JustAi Demo — preview-only planning pause
+ * JustAi Demo — planning pause
  *
  * Holds scripted time just before planning hands over to execution, then
  * resumes by itself. It is display only: nothing is approved or sent.
- * The normal script never contains this pause.
  */
 
 import type { SimulationState } from '../data/types'
@@ -27,7 +26,7 @@ export function startPlanPause(state: SimulationState, at: number, now: number):
       {
         time: at,
         type: 'pipeline',
-        detail: 'Waiting for your yes: plan ready (preview pause, resumes on its own)',
+        detail: 'Waiting for your yes: plan ready. The demo goes on by itself.',
       },
     ],
   }
