@@ -56,24 +56,49 @@ const NAV_GROUPS: NavGroup[] = [
 export const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items)
 
 type Theme = 'dark' | 'light'
+const DEMO_THEME_KEY = 'justai-demo-theme'
+
+function readDemoTheme(): Theme | null {
+  try {
+    const stored = localStorage.getItem(DEMO_THEME_KEY)
+    return stored === 'dark' || stored === 'light' ? stored : null
+  } catch {
+    return null
+  }
+}
+
+function getDeviceTheme(): Theme {
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+}
 
 function useDemoTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'dark'
-    const stored = localStorage.getItem('justai-theme')
-    if (stored === 'dark' || stored === 'light') return stored
-    if (window.matchMedia('(prefers-color-scheme: light)').matches) return 'light'
-    return 'dark'
-  })
+  const [manualTheme, setManualTheme] = useState<Theme | null>(readDemoTheme)
+  const [theme, setTheme] = useState<Theme>(() => manualTheme ?? getDeviceTheme())
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-    localStorage.setItem('justai-theme', theme)
-  }, [theme])
+    document.documentElement.setAttribute('data-theme', manualTheme ?? theme)
+  }, [manualTheme, theme])
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: light)')
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (!manualTheme) setTheme(event.matches ? 'light' : 'dark')
+    }
+    media.addEventListener('change', handleChange)
+    if (!manualTheme) setTheme(media.matches ? 'light' : 'dark')
+    return () => media.removeEventListener('change', handleChange)
+  }, [manualTheme])
 
   const toggle = useCallback(() => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
-  }, [])
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setManualTheme(next)
+    setTheme(next)
+    try {
+      localStorage.setItem(DEMO_THEME_KEY, next)
+    } catch {
+      // The current tab still honors an explicit toggle when storage is unavailable.
+    }
+  }, [theme])
 
   return { theme, toggle } as const
 }

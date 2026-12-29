@@ -6,6 +6,7 @@
 
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   /* Backgrounds */
   --bg-void:       #09090b;
   --bg-surface:    rgba(255,255,255, 0.024);
@@ -73,6 +74,7 @@
 
 /* ─── Light Mode ─── */
 [data-theme="light"] {
+  color-scheme: light;
   --bg-void:       #fafafa;
   --bg-surface:    #ffffff;
   --bg-elevated:   #f8fafc;
