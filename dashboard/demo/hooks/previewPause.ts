@@ -22,6 +22,14 @@ export const PLAN_PAUSE_OUTCOME = {
   timeout: 'Nobody clicked, so the demo goes on. In a real run, steps that need your approval wait for your yes.',
 } as const
 
+/** The line beside “Yes, go”: true while counting, while the plan is open and while paused. */
+export function planPauseHint({ paused, planPause }: SimulationState): string {
+  if (paused) return 'The demo is paused. “Yes, go” starts it again.'
+  return planPause.status === 'waiting' && planPause.reading
+    ? 'Countdown paused while the plan is open.'
+    : 'The demo goes on if you don’t click.'
+}
+
 export function startPlanPause(state: SimulationState, at: number, now: number): SimulationState {
   return {
     ...state,
@@ -52,18 +60,25 @@ function timeLeft(clock: PlanPauseClock, now: number): number {
   return clock.resumeAt === null ? clock.remainingMs : Math.max(0, clock.resumeAt - now)
 }
 
+/** Only a running countdown can run out, never one that is held. */
+function ranOut(clock: PlanPauseClock, now: number): boolean {
+  return clock.resumeAt !== null && now >= clock.resumeAt
+}
+
 function setClockHeld(clock: PlanPauseClock, held: boolean, now: number): PlanPauseClock {
   const remainingMs = timeLeft(clock, now)
   return { remainingMs, resumeAt: held ? null : now + remainingMs }
 }
 
+/** Ends the wait. A yes also starts a paused demo again: that is what “go” asks for. */
 export function finishPlanPause(state: SimulationState, now: number): SimulationState {
   const wait = state.planPause
   if (wait.status !== 'waiting') return state
-  const response = timeLeft(wait, now) === 0 ? 'timeout' : 'visitor'
+  const response = ranOut(wait, now) ? 'timeout' : 'visitor'
   const waited = ((now - wait.startedAt) / 1000).toFixed(1)
   return {
     ...state,
+    paused: false,
     planPause: { status: 'done', response },
     events: [...state.events, {
       time: state.elapsed,
@@ -77,7 +92,7 @@ export function finishPlanPause(state: SimulationState, now: number): Simulation
 export function stepPlanPause(state: SimulationState, now: number): SimulationState | null {
   const wait = state.planPause
   if (wait.status !== 'intro' && wait.status !== 'waiting') return null
-  if (wait.resumeAt === null || now < wait.resumeAt) return state
+  if (!ranOut(wait, now)) return state
   return wait.status === 'intro' ? showPlanPrompt(state, now) : finishPlanPause(state, now)
 }
 
@@ -92,6 +107,6 @@ export function setPlaybackPaused(state: SimulationState, paused: boolean, now: 
 export function setPlanReading(state: SimulationState, reading: boolean, now: number): SimulationState {
   const wait = state.planPause
   if (wait.status !== 'waiting' || wait.reading === reading) return state
-  if (timeLeft(wait, now) === 0) return finishPlanPause(state, now)
+  if (ranOut(wait, now)) return finishPlanPause(state, now)
   return { ...state, planPause: { ...wait, reading, ...setClockHeld(wait, reading || state.paused, now) } }
 }

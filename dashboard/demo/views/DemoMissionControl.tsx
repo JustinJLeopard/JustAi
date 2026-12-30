@@ -8,10 +8,10 @@
 
 import type { SimulationState, DemoView, DemoTask, ControlPlaneStage, StageStatus } from '../data/types'
 import {
-  completedTaskRecords, failedAttemptsLabel, finishedAttempts, summarizeAttempts,
+  completedTaskRecords, endingStory, failedAttemptsLabel, finishedAttempts, summarizeAttempts,
 } from '../data/metrics'
-import { SAMPLE_TASK_COSTS } from '../data/sprint-timeline'
-import { PLAN_PAUSE_OUTCOME } from '../hooks/previewPause'
+import { PLAN_ESTIMATES, PLAN_ESTIMATE_TOTAL } from '../data/sprint-timeline'
+import { PLAN_PAUSE_OUTCOME, planPauseHint } from '../hooks/previewPause'
 
 // ── Props ───────────────────────────────────────────────────────────────────
 
@@ -220,7 +220,8 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan,
   const isComplete = state.phase === 'complete'
   const waitingForYes = state.planPause.status === 'waiting'
   const readingPlan = state.planPause.status === 'waiting' && state.planPause.reading
-  const approvalNote = state.planPause.status === 'done' && !isComplete
+  // The answer stays until the first task ends, a few seconds at normal speed
+  const approvalNote = state.planPause.status === 'done' && summary.finished === 0
     ? PLAN_PAUSE_OUTCOME[state.planPause.response]
     : ''
 
@@ -259,7 +260,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan,
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
 
       {/* ── Page Header ─────────────────────────────────────────────────── */}
-      <div className="demo-mission-heading" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-3)', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-3)', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 200, color: 'var(--text-primary)', letterSpacing: '0.3px', margin: 0 }}>
             Mission Control
@@ -298,6 +299,130 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan,
             + New Run
           </button>
         </div>}
+      </div>
+
+      {/* ── Active Task Banner: one place for the whole run ───────────────── */}
+      <div className="demo-mission-task" style={{
+        padding: 'var(--sp-4)',
+        borderRadius: 'var(--r-md)',
+        background: isEscalating
+          ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.03) 100%)'
+          : 'linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(244,63,94,0.03) 100%)',
+        border: isEscalating
+          ? '1px solid rgba(245,158,11,0.15)'
+          : '1px solid rgba(244,63,94,0.1)',
+        transition: 'all 0.3s ease',
+      }}>
+        {!waitingForYes && <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', marginBottom: 'var(--sp-3)' }}>
+          {activeTask && (
+            <div style={{
+              width: 6, height: 6, borderRadius: '50%',
+              background: isEscalating ? 'var(--amber-500)' : 'var(--rose-500)',
+              animation: 'pulse-live 2s ease-in-out infinite',
+              flexShrink: 0,
+            }} />
+          )}
+          <div style={{ fontSize: 14, fontWeight: 300, color: 'var(--text-primary)', lineHeight: 1.55 }}>
+            {activeTask ? activeTask.name : idleLabel(state)}
+          </div>
+        </div>}
+        <div role="status" className="demo-plan-outcome" data-waiting={waitingForYes}>
+          {waitingForYes ? 'Waiting for your yes' : approvalNote}
+        </div>
+
+        {waitingForYes && (
+          <div className="demo-plan-approval">
+            <button type="button" onClick={onApprovePlan}>Yes, go</button>
+            <span>{planPauseHint(state)}</span>
+            <details open={readingPlan} onToggle={event => onReadPlan(event.currentTarget.open)}>
+              <summary>{readingPlan ? 'Hide the plan' : 'Show the plan'}</summary>
+              <ol>{state.tasks.map(task => (
+                <li key={task.id}>
+                  <div className="demo-plan-task-price">
+                    <span>{task.name}</span>
+                    <span>~${PLAN_ESTIMATES[task.id].toFixed(2)}</span>
+                  </div>
+                </li>
+              ))}</ol>
+              <p className="demo-plan-total">
+                Sample estimate: about ${PLAN_ESTIMATE_TOTAL.toFixed(2)}. The final cost shows at the end.
+              </p>
+            </details>
+          </div>
+        )}
+        {isComplete && (
+          <div className="demo-plan-approval demo-sample-ending">
+            <p>{endingStory(state.planPause)}</p>
+            <button type="button" onClick={onNewRun}>Run it again</button>
+          </div>
+        )}
+        {activeTask && (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-5)', marginBottom: 'var(--sp-3)' }}>
+              {[
+                { k: 'Agent', v: activeTask.agent || '--', cls: 'rose' as const },
+                { k: 'Model', v: activeTask.model || 'worker-standard', cls: 'mono' as const },
+                { k: 'Step', v: `${Math.floor(activeTask.stepsDone)}/${activeTask.steps}`, cls: 'mono' as const },
+                { k: 'Cost so far', v: activeTask.cost > 0 ? `$${activeTask.cost.toFixed(3)}` : '$--', cls: 'gold' as const },
+              ].map(({ k, v, cls }) => (
+                <span key={k} style={{ fontSize: 11, fontWeight: 300, color: 'var(--text-muted)' }}>
+                  {k}{' '}
+                  <span style={{
+                    fontWeight: 400,
+                    color:
+                      cls === 'rose' ? 'var(--rose-400)' :
+                      cls === 'gold' ? 'var(--gold-300)' :
+                      'var(--text-secondary)',
+                    fontFamily: cls === 'mono' ? 'var(--font-mono)' : undefined,
+                    fontSize: cls === 'mono' ? 10.5 : undefined,
+                  }}>
+                    {v}
+                  </span>
+                </span>
+              ))}
+              {isEscalating && (
+                <span style={{
+                  fontSize: 10,
+                  fontWeight: 500,
+                  color: 'var(--amber-500)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '1px',
+                  padding: '2px 8px',
+                  borderRadius: 'var(--r-sm)',
+                  background: 'rgba(245,158,11,0.12)',
+                  border: '1px solid rgba(245,158,11,0.2)',
+                }}>
+                  Escalated
+                </span>
+              )}
+            </div>
+
+            {/* Progress bar */}
+            <div className="demo-task-progress" style={{ height: 3, borderRadius: 2, background: 'var(--bg-track)', overflow: 'hidden' }}>
+              <div style={{
+                height: '100%',
+                borderRadius: 2,
+                background: isEscalating
+                  ? 'linear-gradient(90deg, var(--amber-500), var(--gold-400))'
+                  : 'linear-gradient(90deg, var(--rose-600), var(--rose-400))',
+                boxShadow: isEscalating
+                  ? '0 0 8px rgba(245,158,11,0.2)'
+                  : '0 0 8px rgba(244,63,94,0.2)',
+                width: `${progressPct}%`,
+                transition: 'width 1s cubic-bezier(0.16,1,0.3,1)',
+                position: 'relative',
+              }}>
+                <div style={{
+                  position: 'absolute',
+                  right: 0, top: -1, bottom: -1,
+                  width: 20,
+                  background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.15))',
+                  animation: 'shimmer 2s ease-in-out infinite',
+                }} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* ── Metrics Grid (5 columns) ────────────────────────────────────── */}
@@ -394,137 +519,6 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan,
             </div>
           ))}
         </div>
-      </div>
-
-      {/* ── Active Task Banner ───────────────────────────────────────────── */}
-      <div className="demo-mission-task" data-plan-prompt={waitingForYes || approvalNote !== '' || isComplete} style={{
-        padding: 'var(--sp-4)',
-        borderRadius: 'var(--r-md)',
-        background: isEscalating
-          ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.03) 100%)'
-          : 'linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(244,63,94,0.03) 100%)',
-        border: isEscalating
-          ? '1px solid rgba(245,158,11,0.15)'
-          : '1px solid rgba(244,63,94,0.1)',
-        transition: 'all 0.3s ease',
-      }}>
-        {!waitingForYes && <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', marginBottom: 'var(--sp-3)' }}>
-          {activeTask && (
-            <div style={{
-              width: 6, height: 6, borderRadius: '50%',
-              background: isEscalating ? 'var(--amber-500)' : 'var(--rose-500)',
-              animation: 'pulse-live 2s ease-in-out infinite',
-              flexShrink: 0,
-            }} />
-          )}
-          <div style={{ fontSize: 14, fontWeight: 300, color: 'var(--text-primary)', lineHeight: 1.55 }}>
-            {activeTask ? activeTask.name : idleLabel(state)}
-          </div>
-        </div>}
-        <div role="status" className="demo-plan-outcome" data-waiting={waitingForYes}>
-          {waitingForYes ? 'Waiting for your yes' : approvalNote}
-        </div>
-
-        {waitingForYes && (
-          <div className="demo-plan-approval">
-            <button type="button" onClick={onApprovePlan}>Yes, go</button>
-            <span>{readingPlan ? 'Countdown paused while the plan is open.' : 'The demo goes on if you don’t click.'}</span>
-            <details open={readingPlan} onToggle={event => onReadPlan(event.currentTarget.open)}>
-              <summary>{readingPlan ? 'Hide the plan' : 'Show the plan'}</summary>
-              <ol>{state.tasks.map(task => (
-                <li key={task.id}>
-                  <div className="demo-plan-task-price">
-                    <span>{task.name}</span>
-                    <span>${(SAMPLE_TASK_COSTS.get(task.id) ?? 0).toFixed(2)}</span>
-                  </div>
-                </li>
-              ))}</ol>
-              <p className="demo-plan-total">
-                Sample total ${state.tasks.reduce((sum, task) => sum + (SAMPLE_TASK_COSTS.get(task.id) ?? 0), 0).toFixed(2)}
-              </p>
-            </details>
-          </div>
-        )}
-        {isComplete && (
-          <div className="demo-plan-approval demo-sample-ending">
-            <p>
-              {state.completedCount} of {state.tasks.length} sample tasks finished.{' '}
-              {summary.succeeded} of {summary.finished} attempts succeeded.{' '}
-              {summary.recovered > 0 && (summary.recovered === 1
-                ? '1 failed attempt was recovered. '
-                : `${summary.recovered} failed attempts were recovered. `)}
-              Sample cost ${state.totalCost.toFixed(2)}.
-            </p>
-            <button type="button" onClick={onNewRun}>Run it again</button>
-          </div>
-        )}
-        {activeTask && (
-          <>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-5)' }}>
-              {[
-                { k: 'Agent', v: activeTask.agent || '--', cls: 'rose' as const },
-                { k: 'Model', v: activeTask.model || 'worker-standard', cls: 'mono' as const },
-                { k: 'Step', v: `${Math.floor(activeTask.stepsDone)}/${activeTask.steps}`, cls: 'mono' as const },
-                { k: 'Cost so far', v: activeTask.cost > 0 ? `$${activeTask.cost.toFixed(3)}` : '$--', cls: 'gold' as const },
-              ].map(({ k, v, cls }) => (
-                <span key={k} style={{ fontSize: 11, fontWeight: 300, color: 'var(--text-muted)' }}>
-                  {k}{' '}
-                  <span style={{
-                    fontWeight: 400,
-                    color:
-                      cls === 'rose' ? 'var(--rose-400)' :
-                      cls === 'gold' ? 'var(--gold-300)' :
-                      'var(--text-secondary)',
-                    fontFamily: cls === 'mono' ? 'var(--font-mono)' : undefined,
-                    fontSize: cls === 'mono' ? 10.5 : undefined,
-                  }}>
-                    {v}
-                  </span>
-                </span>
-              ))}
-              {isEscalating && (
-                <span style={{
-                  fontSize: 10,
-                  fontWeight: 500,
-                  color: 'var(--amber-500)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '1px',
-                  padding: '2px 8px',
-                  borderRadius: 'var(--r-sm)',
-                  background: 'rgba(245,158,11,0.12)',
-                  border: '1px solid rgba(245,158,11,0.2)',
-                }}>
-                  Escalated
-                </span>
-              )}
-            </div>
-
-            {/* Progress bar */}
-            <div style={{ marginTop: 'var(--sp-3)', height: 3, borderRadius: 2, background: 'var(--bg-track)', overflow: 'hidden' }}>
-              <div style={{
-                height: '100%',
-                borderRadius: 2,
-                background: isEscalating
-                  ? 'linear-gradient(90deg, var(--amber-500), var(--gold-400))'
-                  : 'linear-gradient(90deg, var(--rose-600), var(--rose-400))',
-                boxShadow: isEscalating
-                  ? '0 0 8px rgba(245,158,11,0.2)'
-                  : '0 0 8px rgba(244,63,94,0.2)',
-                width: `${progressPct}%`,
-                transition: 'width 1s cubic-bezier(0.16,1,0.3,1)',
-                position: 'relative',
-              }}>
-                <div style={{
-                  position: 'absolute',
-                  right: 0, top: -1, bottom: -1,
-                  width: 20,
-                  background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.15))',
-                  animation: 'shimmer 2s ease-in-out infinite',
-                }} />
-              </div>
-            </div>
-          </>
-        )}
       </div>
 
       {/* ── Services + Recent Runs (2 columns) ───────────────────────────── */}

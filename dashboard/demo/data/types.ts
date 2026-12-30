@@ -150,9 +150,10 @@ export interface TaskRecord {
 export interface TrajectoryCommand {
   taskId: string
   step: number
+  tool: 'bash' | 'edit' | 'escalation' | 'memory' // only 'bash' is a shell command
   command: string
   output: string
-  returnCode: number
+  returnCode: number // shown as an exit code for 'bash' only
   timestamp: number // simulated seconds
 }
 

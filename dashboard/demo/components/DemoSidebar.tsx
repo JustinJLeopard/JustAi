@@ -199,7 +199,7 @@ export function DemoSidebar({ activeView, onNavigate, counts, open = false }: De
               lineHeight: 1,
             }}
           >
-            v2.0
+            App v1.0.0
           </span>
         </div>
       </div>

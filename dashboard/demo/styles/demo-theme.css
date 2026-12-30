@@ -422,18 +422,19 @@ body {
 .demo-plan-total { font-weight: 600; margin-block: var(--sp-2); }
 .demo-sample-ending { flex-direction: column; align-items: flex-start; }
 .demo-plan-outcome { font-size: 13px; color: var(--text-secondary); }
+.demo-plan-outcome:not(:empty) { margin-bottom: var(--sp-3); }
 .demo-plan-outcome[data-waiting="true"] {
-  margin-bottom: var(--sp-3);
   font-size: 14px;
   font-weight: 300;
   color: var(--text-primary);
   line-height: 1.55;
 }
+/* Room for its tallest usual state, so nothing below it moves as the run goes on. */
+.demo-mission-task { display: flex; flex-direction: column; min-height: 152px; }
+.demo-task-progress { margin-top: auto; }
+
 .demo-plan-shortcut { flex-basis: 100%; }
 .demo-plan-shortcut:not(:has(button)) { position: absolute; }
-
-.demo-mission-heading { order: -2; }
-.demo-mission-task[data-plan-prompt="true"] { order: -1; }
 
 .demo-kanban {
   display: flex;
@@ -485,6 +486,7 @@ body {
   .demo-sidebar nav { flex: none; overflow: visible; }
 
   .demo-main { grid-row: 3; padding: 16px; }
+  .demo-mission-task { min-height: 184px; }
   .demo-stages { flex-wrap: wrap; gap: 16px 20px; }
   .demo-stage { flex: none; }
   .demo-stage-line { display: none; }

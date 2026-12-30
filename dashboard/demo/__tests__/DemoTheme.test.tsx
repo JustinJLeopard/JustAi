@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DemoSidebar } from '../components/DemoSidebar'
 import html from '../../index.html?raw'
+import article from '../../public/writing.html?raw'
+import { readSource } from './source'
 
 function installColorScheme(initial: 'dark' | 'light') {
   let matches = initial === 'light'
@@ -30,8 +32,8 @@ const renderSidebar = () => render(
   <DemoSidebar activeView="mission-control" onNavigate={() => {}} />,
 )
 
-function runHeadThemeBootstrap() {
-  const bootstrap = html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+function runHeadThemeBootstrap(page = html) {
+  const bootstrap = page.match(/<script>([\s\S]*?)<\/script>/)?.[1]
   expect(bootstrap).toBeTruthy()
   new Function(bootstrap!)()
 }
@@ -112,13 +114,32 @@ describe('demo theme preference', () => {
     getItem.mockRestore()
   })
 
-  it.each(['/writing', '/writing/'])('keeps the %s fallback in its original dark theme', (path) => {
-    localStorage.setItem('justai-demo-theme', 'light')
-    installColorScheme('light')
+  // The deployment serves public/writing.html; the React route is its fallback.
+  it.each([
+    ['article', article, '/writing'],
+    ['fallback', html, '/writing'],
+    ['fallback', html, '/writing/'],
+  ])('opens the Writing %s the way the visitor left the demo', (_name, page, path) => {
+    installColorScheme('dark')
     window.history.replaceState({}, '', path)
 
-    runHeadThemeBootstrap()
+    localStorage.setItem('justai-demo-theme', 'light')
+    runHeadThemeBootstrap(page)
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
 
+    localStorage.setItem('justai-demo-theme', 'dark')
+    runHeadThemeBootstrap(page)
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+
+    // No choice made: the device decides, as it does for the demo
+    localStorage.clear()
+    installColorScheme('light')
+    runHeadThemeBootstrap(page)
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
+  it.each([['article', article], ['fallback', readSource('demo/styles/writing.css')]])('gives the Writing %s a light palette', (_name, styles) => {
+    const light = styles.match(/\[data-theme="light"\][^{]*\{([^}]*)\}/)?.[1]
+    for (const token of ['--rose-400', '--gold-300', '--emerald-400']) expect(light).toContain(`${token}:`)
   })
 })
