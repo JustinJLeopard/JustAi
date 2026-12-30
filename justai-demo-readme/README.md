@@ -1,4 +1,4 @@
-# JustAi — historical design note
+# JustAI — historical design note
 
 > This document preserves an earlier design and its reported research results;
 > it is not a current feature or execution-readiness reference. See the
@@ -9,7 +9,7 @@
 
 **A thin project-orchestration layer over a safe-by-construction local-execution substrate for mini-swe-agent–style coding agents.**
 
-JustAi sits between an engineering goal and the bash actions that fulfill it. It decomposes goals into chunks sized to a budgeted bash-action loop, dispatches each chunk through a sandboxed runner, classifies failures with a structured taxonomy, and learns from every run. The substrate underneath — `safe-mini` — is what makes the loop trustworthy on private repos: scoped worktrees, scrubbed environment, command/path guards, and an incident artifact for every action.
+JustAI sits between an engineering goal and the bash actions that fulfill it. It decomposes goals into chunks sized to a budgeted bash-action loop, dispatches each chunk through a sandboxed runner, classifies failures with a structured taxonomy, and learns from every run. The substrate underneath — `safe-mini` — is what makes the loop trustworthy on private repos: scoped worktrees, scrubbed environment, command/path guards, and an incident artifact for every action.
 
 [**Try the live demo**](https://justai-demo.vercel.app) · [**delegateandorchestrate.com**](https://delegateandorchestrate.com)
 
@@ -19,7 +19,7 @@ JustAi sits between an engineering goal and the bash actions that fulfill it. It
 
 [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) decides one bash command at a time within a budget — about a hundred lines of agent loop. That minimalism is the point: every prompt-action-observation cycle is auditable, and every step is a candidate for a guardrail.
 
-JustAi's bet: **sandbox the boundary, not the capability.** Inside a properly-scoped boundary, give the agent generous capability. Outside the boundary, deny by default. The substrate that enforces the boundary is `safe-mini` — designed to be auditable in one focused sitting. JustAi wraps that substrate with the project-management UX an engineering team actually needs: goals, chunks, dashboards, run history, trajectory recall.
+JustAI's bet: **sandbox the boundary, not the capability.** Inside a properly-scoped boundary, give the agent generous capability. Outside the boundary, deny by default. The substrate that enforces the boundary is `safe-mini` — designed to be auditable in one focused sitting. JustAI wraps that substrate with the project-management UX an engineering team actually needs: goals, chunks, dashboards, run history, trajectory recall.
 
 This pattern was validated empirically across 54 controlled trials (6 task families × 9 configs) before this release. The headline finding: an "open" executor leaked a fake credential 6/6 probe runs while still solving the task; the "safe" executor blocked 6/6 probes and still solved 6/6 tasks. Capability is preserved; the leak surface isn't.
 
@@ -48,11 +48,11 @@ What does NOT ship here, by design:
 
 ## Three-repo architecture
 
-JustAi is one of three repos that share a substrate.
+JustAI is one of three repos that share a substrate.
 
 ```
         ┌─────────────────────────┐         ┌────────────────────────────┐
-        │      JustAi             │         │      local-resident        │
+        │      JustAI             │         │      local-resident        │
         │  (this repo)            │         │  (researcher harness)      │
         │                         │         │                            │
         │  • goal decomposition   │         │  • benchmark corpus        │

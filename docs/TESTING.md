@@ -1,4 +1,4 @@
-# JustAi Testing Guide
+# JustAI Testing Guide
 
 ## Running Tests
 
