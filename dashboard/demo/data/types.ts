@@ -62,10 +62,18 @@ export interface DemoAttempt {
   cost: number
 }
 
+/** A deadline, or the time left while the clock is paused. */
+export interface PlanPauseClock {
+  resumeAt: number | null
+  remainingMs: number
+}
+
 /** Hold at the planning boundary, or 'off' when disabled. */
 export type PlanPause =
-  | { status: 'off' | 'armed' | 'done' }
-  | { status: 'waiting'; resumeAt: number | null; remainingMs: number }
+  | { status: 'off' | 'armed' }
+  | ({ status: 'intro' } & PlanPauseClock)
+  | ({ status: 'waiting'; reading: boolean; startedAt: number } & PlanPauseClock)
+  | { status: 'done'; response: 'visitor' | 'timeout' }
 
 export interface DemoMemoryEntry {
   id: string

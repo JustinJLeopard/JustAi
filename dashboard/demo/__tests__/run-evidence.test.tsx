@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { finishedAttempts, summarizeAttempts, taskRecord } from '../data/metrics'
-import { TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
+import { SAMPLE_TASK_COSTS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
 import { useSimulation } from '../hooks/useSimulation'
 import { DemoMissionControl } from '../views/DemoMissionControl'
 import { DemoObservability } from '../views/DemoObservability'
@@ -42,6 +42,7 @@ it('ends with one coherent set of run totals', () => {
   expect(state.totalCost).toBeCloseTo(2.2)
   expect(summary.failedCost).toBeCloseTo(0.06)
   expect(state.tasks.reduce((sum, t) => sum + t.cost, 0)).toBeCloseTo(state.totalCost)
+  for (const task of state.tasks) expect(SAMPLE_TASK_COSTS.get(task.id)).toBeCloseTo(task.cost)
   expect(state.successRate).toBeCloseTo(800 / 9)
 
   expect(state.events[state.events.length - 1].detail).toBe(
@@ -112,8 +113,19 @@ it('shows stable evidence times, true exit codes and one task 4 duration', () =>
 
   fireEvent.click(screen.getByRole('button', { name: 'Audit' }))
   expect(screen.getByText('15.0s')).toBeInTheDocument()
+  expect(screen.getByText(/escalated from mini-swe-agent-1 to orchestrator-planner/)).toBeInTheDocument()
   expect(screen.getByText('failed · 5.0s · $0.06 · worker-standard')).toBeInTheDocument()
   expect(screen.getByText('succeeded · 7.5s · $0.58 · orchestrator-large')).toBeInTheDocument()
+})
+
+it('explains the finished sample and offers a replay', () => {
+  const { state } = runTo(60).current
+  const replay = vi.fn()
+  render(<DemoMissionControl state={state} onNavigate={noop} onNewRun={replay} onApprovePlan={noop} onReadPlan={noop} />)
+  expect(screen.getByText(/8 of 8 sample tasks finished/)).toBeInTheDocument()
+  expect(screen.getByText(/1 failed attempt was recovered/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Run it again' }))
+  expect(replay).toHaveBeenCalledOnce()
 })
 
 it('stores the routing lesson only after the failure and marks the 40% claim', () => {
@@ -147,7 +159,7 @@ it('uses attempt data for the final quality figure', () => {
 it('names gaps by what is happening and has no time range control', () => {
   const result = runTo(32.5)
   const view = render(
-    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />,
+    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />,
   )
   expect(screen.getByText('Between tasks')).toBeInTheDocument()
   expect(screen.getByText('Sample Run Cost')).toBeInTheDocument()
@@ -155,22 +167,22 @@ it('names gaps by what is happening and has no time range control', () => {
   expect(screen.queryByText(/\/run/)).toBeNull()
 
   advance(24.5)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />)
   expect(screen.getByText('Sample run · Reviewing results')).toBeInTheDocument()
 })
 
 it('shows claimed work and the end of synthesis before the run completes', () => {
   const result = runTo(8.5)
-  const view = render(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  const view = render(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />)
   expect(screen.getByText('Starting claimed tasks')).toBeInTheDocument()
   expect(screen.getByText('2 active now')).toBeInTheDocument()
   expect(screen.queryByText('Between tasks')).toBeNull()
 
   advance(49.5)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />)
   expect(screen.getByText('Sample run · Synthesizing results')).toBeInTheDocument()
   advance(1)
-  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} />)
+  view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />)
   expect(screen.getByText('Sample run · Synthesis complete')).toBeInTheDocument()
   expect(screen.queryByText('Synthesizing results')).toBeNull()
 })

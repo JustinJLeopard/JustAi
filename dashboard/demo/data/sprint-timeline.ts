@@ -205,14 +205,14 @@ export const INITIAL_MEMORIES: DemoMemoryEntry[] = [
   {
     id: 'mem-5',
     key: 'model:routing-preference',
-    value: 'Lesson from the failed Task 4 attempt: keep mini-swe-agent (worker-standard) for implementation; send complex visualization to orchestrator',
+    value: 'Lesson from the failed Task 4 attempt: keep worker-standard for implementation; send complex visualization to orchestrator-planner',
     category: 'learning',
     appearsAt: 25,
   },
   {
     id: 'mem-6',
     key: 'trajectory:escalation-learned',
-    value: 'Visualization tasks with >20 steps benefit from orchestrator; worker-standard fails on complex Recharts configs',
+    value: 'Visualization tasks with >20 steps benefit from orchestrator-large; worker-standard fails on complex Recharts configs',
     category: 'learning',
     appearsAt: 25,
   },
@@ -281,7 +281,7 @@ export const TIMELINE: TimelineEntry[] = [
     ],
   },
 
-  // 0.7-8s — Task 1 (schema) by orchestrator; visible work must begin within 2s
+  // 0.7-8s scripted time — Task 1 (schema) by orchestrator-planner
   {
     time: 0.7,
     actions: [
@@ -345,7 +345,7 @@ export const TIMELINE: TimelineEntry[] = [
     time: 23,
     actions: [
       { type: 'escalate_task', taskId: 'task-4', fromAgent: 'agent-mini-1', toAgent: 'agent-orchestrator', newModel: 'orchestrator-large' },
-      { type: 'add_event', event: { time: 23, type: 'escalation', detail: 'Task 4 ESCALATED: mini-swe-agent-1 (worker-standard) -> orchestrator (orchestrator-large)' } },
+      { type: 'add_event', event: { time: 23, type: 'escalation', detail: 'Task 4 ESCALATED: mini-swe-agent-1 (worker-standard) -> orchestrator-planner (orchestrator-large)' } },
     ],
   },
   {
@@ -461,6 +461,21 @@ export const TIMELINE: TimelineEntry[] = [
   },
 ]
 
+// Preview the sample's costs from the same actions that record its attempts.
+function sampleTaskCosts(): ReadonlyMap<string, number> {
+  const costs = new Map<string, number>()
+  for (const { actions } of TIMELINE) {
+    for (const action of actions) {
+      if (action.type === 'complete_task' || action.type === 'fail_task') {
+        costs.set(action.taskId, (costs.get(action.taskId) ?? 0) + action.cost)
+      }
+    }
+  }
+  return costs
+}
+
+export const SAMPLE_TASK_COSTS = sampleTaskCosts()
+
 // ── Short task names (for charts) ─────────────────────────────────────────────────
 
 export const TASK_LABELS: Record<string, string> = {
@@ -521,7 +536,7 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   {
     taskId: 'task-4',
     step: 4,
-    command: '[escalated to orchestrator] analyze recharts v3 API surface',
+    command: '[escalated to orchestrator-planner] analyze recharts v3 API surface',
     output: 'Identified: ComposedChart + custom Cell renderer for heatmap. Grid layout via CSS Grid, not Recharts ResponsiveContainer.',
     returnCode: 0,
     timestamp: 25,
@@ -529,7 +544,7 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   {
     taskId: 'task-4',
     step: 5,
-    command: 'write src/components/charts/Heatmap.tsx (orchestrator)',
+    command: 'write src/components/charts/Heatmap.tsx (orchestrator-planner)',
     output: 'Heatmap component: 142 lines, custom color scale, tooltip, responsive via CSS Grid. All TypeScript strict.',
     returnCode: 0,
     timestamp: 28,

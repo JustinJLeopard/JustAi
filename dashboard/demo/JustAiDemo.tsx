@@ -40,6 +40,7 @@ export default function JustAiDemo() {
   const [activeView, setActiveView] = useState<DemoView>('mission-control')
   const [navOpen, setNavOpen] = useState(false) // only visible below 768px
   const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
   const activeItem = NAV_ITEMS.find(item => item.view === activeView) ?? NAV_ITEMS[0]
 
   function closeNav() {
@@ -49,8 +50,15 @@ export default function JustAiDemo() {
   }
 
   function chooseView(view: DemoView) {
+    if (view !== 'mission-control') controls.readPlan(false)
     setActiveView(view)
     closeNav()
+  }
+
+  function replay() {
+    controls.replay()
+    mainRef.current?.scrollTo({ top: 0 })
+    mainRef.current?.focus({ preventScroll: true })
   }
 
   // ── Badge counts derived from simulation state ──────────────────────────
@@ -72,7 +80,8 @@ export default function JustAiDemo() {
   function renderView() {
     switch (activeView) {
       case 'mission-control':
-        return <DemoMissionControl state={state} onNavigate={setActiveView} onNewRun={controls.replay} />
+        return <DemoMissionControl state={state} onNavigate={chooseView}
+          onNewRun={replay} onApprovePlan={controls.approvePlan} onReadPlan={controls.readPlan} />
       case 'task-board':
         return <DemoTaskBoard state={state} />
       case 'pipeline':
@@ -86,7 +95,8 @@ export default function JustAiDemo() {
       case 'agents':
         return <DemoAgents state={state} />
       default:
-        return <DemoMissionControl state={state} onNavigate={setActiveView} onNewRun={controls.replay} />
+        return <DemoMissionControl state={state} onNavigate={chooseView}
+          onNewRun={replay} onApprovePlan={controls.approvePlan} onReadPlan={controls.readPlan} />
     }
   }
 
@@ -112,12 +122,25 @@ export default function JustAiDemo() {
             <span aria-hidden>{navOpen ? '▴' : '▾'}</span>
           </button>
         }
-        trailing={<a className="demo-writing-link" href="/writing">Writing</a>}
+        trailing={<>
+          <a className="demo-writing-link" href="/writing">Writing</a>
+          {activeView !== 'mission-control' && (
+            <div className="demo-plan-approval demo-plan-shortcut">
+              <span role="status">{state.planPause.status === 'waiting' ? 'Waiting for your yes' : ''}</span>
+              {state.planPause.status === 'waiting' && (
+                <button type="button" onClick={() => {
+                  chooseView('mission-control')
+                  requestAnimationFrame(() => mainRef.current?.focus())
+                }}>View sample plan</button>
+              )}
+            </div>
+          )}
+        </>}
         state={state}
         onPlay={controls.play}
         onPause={controls.pause}
         onSetSpeed={controls.setSpeed}
-        onReplay={controls.replay}
+        onReplay={activeView === 'mission-control' ? undefined : replay}
       />
 
       {/* Left column: Sidebar */}
@@ -130,6 +153,7 @@ export default function JustAiDemo() {
 
       {/* Main area: active view with fadeIn animation on view change */}
       <main
+        ref={mainRef}
         key={activeView}
         className="demo-main"
         aria-label={activeItem.label}

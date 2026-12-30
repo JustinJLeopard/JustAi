@@ -22,7 +22,7 @@ export interface SprintBarProps {
   onPlay: () => void
   onPause: () => void
   onSetSpeed: (s: SpeedMultiplier) => void
-  onReplay: () => void
+  onReplay?: () => void
   leading?: ReactNode
   trailing?: ReactNode
 }
@@ -34,7 +34,6 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
   const isComplete = phase === 'complete'
   const isIdle = phase === 'idle'
   const isRunning = !paused && !isComplete && !isIdle
-  const isWaiting = state.planPause.status === 'waiting'
   const taskCount = state.tasks.length
   const progress = taskCount ? completedCount / taskCount : 0
 
@@ -78,24 +77,6 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
       >
         {SPRINT_GOAL}
       </span>
-
-      {isWaiting && (
-        <span
-          role="status"
-          style={{
-            fontSize: 12,
-            fontWeight: 500,
-            color: 'var(--amber-500)',
-            background: 'rgba(245,158,11,0.12)',
-            border: '1px solid rgba(245,158,11,0.3)',
-            padding: '4px 10px',
-            borderRadius: 6,
-            lineHeight: '16px',
-          }}
-        >
-          Waiting for your yes
-        </span>
-      )}
 
       {/* Progress bar */}
       <div
@@ -192,10 +173,9 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
       </div>
 
       {/* Play / Pause / Replay button */}
-      {isComplete ? (
+      {isComplete ? onReplay && (
         <button
           onClick={onReplay}
-          aria-label="Replay simulation"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -213,7 +193,7 @@ export function SprintBar({ state, onPlay, onPause, onSetSpeed, onReplay, leadin
           }}
         >
           <span aria-hidden style={{ fontSize: 12 }}>{'\u21BB'}</span>
-          Replay
+          Run it again
         </button>
       ) : (
         <button
