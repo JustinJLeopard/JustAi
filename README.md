@@ -1,17 +1,17 @@
-# JustAi
+# JustAI
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 
-JustAi is a project-orchestration control-plane: it breaks engineering goals into small, reviewable tasks, reviews the resulting plan, and applies risk checkpoints. It does not currently execute those tasks — no execution backend is wired, so `run` fails closed rather than reporting work it did not perform.
+JustAI is a project-orchestration control-plane: it breaks engineering goals into small, reviewable tasks, reviews the resulting plan, and applies risk checkpoints. It does not currently execute those tasks — no execution backend is wired, so `run` fails closed rather than reporting work it did not perform.
 
 [Live demo](https://justai-demo.vercel.app) · [Case study](https://www.delegateandorchestrate.com/work/justai) · [Portfolio](https://www.delegateandorchestrate.com) · [Safe execution substrate](https://github.com/JustinJLeopard/safe-mini)
 
 ## Status
 
-JustAi is public as the control-plane layer of a broader agent-infrastructure system. The current split is intentional: keep orchestration, execution safety, evaluation, and experiments auditable as separate surfaces instead of hiding them in one opaque agent repo.
+JustAI is public as the control-plane layer of a broader agent-infrastructure system. The current split is intentional: keep orchestration, execution safety, evaluation, and experiments auditable as separate surfaces instead of hiding them in one opaque agent repo.
 
-- Current code is the JustAi control-plane layer.
+- Current code is the JustAI control-plane layer.
 - The execution substrate exists separately as `safe-mini`, but this repository does not yet pin or invoke it.
 - The experiment/calibration driver is being separated into `local-resident`.
 - Some CLI paths still expose transitional behavior while the split finishes.
@@ -20,8 +20,8 @@ JustAi is public as the control-plane layer of a broader agent-infrastructure sy
 
 | Surface | What to inspect |
 | --- | --- |
-| [JustAi demo](https://justai-demo.vercel.app) | Mission-control UI for tasks, routing, trajectories, review quality, and run accounting. |
-| [JustAi case study](https://www.delegateandorchestrate.com/work/justai) | Product framing, system boundaries, and why orchestration needs visible checkpoints. |
+| [JustAI demo](https://justai-demo.vercel.app) | Mission-control UI for tasks, routing, trajectories, review quality, and run accounting. |
+| [JustAI case study](https://www.delegateandorchestrate.com/work/justai) | Product framing, system boundaries, and why orchestration needs visible checkpoints. |
 | [`safe-mini`](https://github.com/JustinJLeopard/safe-mini) | Safe local execution substrate for bash-action coding agents. |
 | [`route-mini`](https://github.com/JustinJLeopard/route-mini) | Routing-policy reference implementation for provider/model selection. |
 | [`memory-mini`](https://github.com/JustinJLeopard/memory-mini) | Typed durable memory substrate for agent runs. |
@@ -29,14 +29,14 @@ JustAi is public as the control-plane layer of a broader agent-infrastructure sy
 
 ## Architecture
 
-JustAi scopes a user goal into bounded tasks, reviews the plan, and applies risk checkpoints. Its execution backends are currently unavailable: the removed delegated path and the unwired local safe-mini path both fail closed instead of claiming task completion.
+JustAI scopes a user goal into bounded tasks, reviews the plan, and applies risk checkpoints. Its execution backends are currently unavailable: the removed delegated path and the unwired local safe-mini path both fail closed instead of claiming task completion.
 
 The intended three-repo shape is:
 
 | Repo | Role |
 | --- | --- |
 | `safe-mini` | Local execution substrate: runner loop, command/path guards, isolated worktrees, observation policy, incident artifacts, trajectory recording, and canonical execution types. |
-| `JustAi` | Control-plane: goal decomposition, chunk sizing, checkpoints, review, coordination, dashboard/API support, and synthesis. |
+| `JustAI` | Control-plane: goal decomposition, chunk sizing, checkpoints, review, coordination, dashboard/API support, and synthesis. |
 | `local-resident` | Local experiment driver: private benchmark slices, calibration runs, and comparative evaluation. |
 
 ## CLI
@@ -107,10 +107,10 @@ What is left under `gates/` afterwards:
 | --- | --- | --- |
 | A run that finished its gates | Until it is an hour old | It holds only `.lock`, and removing a lock other processes exclude on is how exclusion ends. There is nothing else in it. `JUSTAI_GATE_TOMBSTONE_TTL` sets the window. |
 | A run interrupted at a gate | While its records are under seven days old, and while it is one of the 128 most recently decided | Its records are a pending approval nobody answered, and are what `--run-id` resumes against, so the window is measured in days: an operator taking a weekend over an R2 gate is ordinary. It is a window rather than "forever" because a run *killed* at a gate leaves exactly the same records and nobody is coming back for them. `JUSTAI_GATE_ABANDON_TTL` and `JUSTAI_GATE_MAX_RUNS` set the two bounds. |
-| A run's directory holding a file JustAi did not write | Indefinitely | Deleting something nobody asked about is not cleanup. Remove it yourself when you are done with it. |
+| A run's directory holding a file JustAI did not write | Indefinitely | Deleting something nobody asked about is not cleanup. Remove it yourself when you are done with it. |
 
 Old directories are collected at the end of each run. Nothing that is still
-running, still holds a decision recent enough to resume, or holds a file JustAi
+running, still holds a decision recent enough to resume, or holds a file JustAI
 did not write is ever removed — and nothing is ever removed for its name alone:
 a directory on its way out is renamed to `.trash-<run_id>-<fresh uuid>` and
 labelled, and only a directory whose name, label and contents all agree is
@@ -124,7 +124,7 @@ Exit 0 means verified completion: work was planned, it ran, and every task repor
 | --- | --- | --- |
 | 0 | `OK` | Verified complete. |
 | 1 | `FAILED` | The run did not complete (partial, blocked, or failed). |
-| 2 | — | Reserved: `argparse`'s usage-error code, never assigned by JustAi. |
+| 2 | — | Reserved: `argparse`'s usage-error code, never assigned by JustAI. |
 | 3 | `CLARIFICATION_REQUIRED` | The goal was ambiguous; no plan was run. |
 | 4 | `NOT_READY` | A readiness probe reported the control plane unready. |
 

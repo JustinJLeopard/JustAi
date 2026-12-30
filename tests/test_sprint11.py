@@ -168,7 +168,7 @@ class TestReadme(unittest.TestCase):
 
     def test_documents_public_proof_path(self):
         self.assertIn("## Public Proof Path", self.content)
-        self.assertIn("JustAi demo", self.content)
+        self.assertIn("JustAI demo", self.content)
 
     def test_documents_version_command(self):
         self.assertIn("justai version", self.content)
