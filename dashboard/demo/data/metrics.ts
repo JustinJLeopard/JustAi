@@ -5,7 +5,8 @@
  * the attempts the script has recorded so far.
  */
 
-import type { DemoAttempt, DemoTask, TaskRecord } from './types'
+import { PLAN_ESTIMATE_TOTAL } from './sprint-timeline'
+import type { DemoAttempt, DemoTask, PlanPause, TaskRecord } from './types'
 
 export interface AttemptSummary {
   finished: number
@@ -98,4 +99,13 @@ export function runSummaryText(tasks: DemoTask[], attempts: DemoAttempt[]): stri
     failedAttemptsLabel(s),
     `$${s.totalCost.toFixed(2)} sample run cost`,
   ].filter(Boolean).join(', ')
+}
+
+/** The ending in words. The tiles below it carry the counts and the final cost. */
+export function endingStory(planPause: PlanPause): string {
+  const opening = planPause.status !== 'done' ? ''
+    : planPause.response === 'visitor' ? 'You approved the plan. '
+    : 'Nobody clicked, so the demo went on by itself. '
+  return `${opening}The dashboard task failed on its first try, and a stronger agent fixed it, `
+    + `which is why this sample cost more than the plan’s $${PLAN_ESTIMATE_TOTAL.toFixed(2)} estimate.`
 }

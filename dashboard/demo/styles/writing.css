@@ -7,6 +7,18 @@
   font-family: var(--font-sans);
 }
 
+/* The demo's own light palette, see [data-theme="light"] .demo-shell */
+[data-theme="light"] .writing-shell {
+  --rose-400: #be123c;
+  --gold-300: #854d0e;
+  --emerald-400: #046c4e;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(244, 63, 94, 0.08), transparent 26rem),
+    var(--bg-void);
+}
+
+[data-theme="light"] .writing-header { background: var(--bg-popover); }
+
 .writing-header {
   position: sticky;
   top: 0;
@@ -27,7 +39,6 @@
   font-size: 14px;
   font-weight: 300;
   letter-spacing: 0.32em;
-  text-transform: uppercase;
 }
 
 .writing-header nav {

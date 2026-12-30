@@ -461,20 +461,21 @@ export const TIMELINE: TimelineEntry[] = [
   },
 ]
 
-// Preview the sample's costs from the same actions that record its attempts.
-function sampleTaskCosts(): ReadonlyMap<string, number> {
-  const costs = new Map<string, number>()
-  for (const { actions } of TIMELINE) {
-    for (const action of actions) {
-      if (action.type === 'complete_task' || action.type === 'fail_task') {
-        costs.set(action.taskId, (costs.get(action.taskId) ?? 0) + action.cost)
-      }
-    }
-  }
-  return costs
+// What the sample plan expects each task to cost, in dollars, before any work starts.
+// Written by hand to the nearest five cents and never derived from TIMELINE: task 4 is
+// planned for the standard worker, because nobody knows yet that it will fail there.
+export const PLAN_ESTIMATES: Record<string, number> = {
+  'task-1': 0.40,
+  'task-2': 0.20,
+  'task-3': 0.25,
+  'task-4': 0.25,
+  'task-5': 0.20,
+  'task-6': 0.15,
+  'task-7': 0.15,
+  'task-8': 0.25,
 }
 
-export const SAMPLE_TASK_COSTS = sampleTaskCosts()
+export const PLAN_ESTIMATE_TOTAL = Object.values(PLAN_ESTIMATES).reduce((sum, cost) => sum + cost, 0)
 
 // ── Short task names (for charts) ─────────────────────────────────────────────────
 
@@ -491,26 +492,21 @@ export const TASK_LABELS: Record<string, string> = {
 
 // ── Generic Commands (tasks without their own replay) ──────────────────────────────────────────────
 
-export const GENERIC_COMMANDS: {
-  step: number
-  tool: string
-  command: string
-  output: string
-  returnCode: number
-}[] = [
-  { step: 1, tool: 'bash', command: 'ls -la src/', output: '', returnCode: 0 },
-  { step: 2, tool: 'bash', command: 'cat requirements.txt', output: '', returnCode: 0 },
-  { step: 3, tool: 'write', command: 'write src/module.ts', output: '', returnCode: 0 },
-  { step: 4, tool: 'bash', command: 'npm test -- --testPathPattern module', output: '', returnCode: 0 },
+export const GENERIC_COMMANDS: Omit<TrajectoryCommand, 'taskId' | 'timestamp'>[] = [
+  { tool: 'bash', command: 'ls -la src/', output: '', returnCode: 0 },
+  { tool: 'bash', command: 'cat package.json', output: '', returnCode: 0 },
+  { tool: 'edit', command: 'src/module.ts', output: '', returnCode: 0 },
+  { tool: 'bash', command: 'npm test -- --testPathPattern module', output: '', returnCode: 0 },
 ]
 
 // ── Trajectory Commands (mock replay data) ───────────────────────────────────
+// A selection of each task's steps, in the order they ran.
 
 export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 4 — failed attempt on mini-swe
   {
     taskId: 'task-4',
-    step: 1,
+    tool: 'bash',
     command: 'cat package.json | jq ".dependencies"',
     output: '{ "react": "^18.3.0", "recharts": "^3.8.1", "lucide-react": "^0.469.0" }',
     returnCode: 0,
@@ -518,7 +514,7 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 2,
+    tool: 'bash',
     command: 'mkdir -p src/components/charts && touch src/components/charts/{LineChart,BarChart,Heatmap,KPICard}.tsx',
     output: '',
     returnCode: 0,
@@ -526,8 +522,8 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 3,
-    command: 'write src/components/charts/Heatmap.tsx',
+    tool: 'edit',
+    command: 'src/components/charts/Heatmap.tsx',
     output: 'ERROR: Context window exceeded — Recharts v3 ResponsiveContainer + custom heatmap requires 48k tokens',
     returnCode: 1,
     timestamp: 21,
@@ -535,23 +531,23 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 4 — successful attempt on orchestrator
   {
     taskId: 'task-4',
-    step: 4,
-    command: '[escalated to orchestrator-planner] analyze recharts v3 API surface',
+    tool: 'escalation',
+    command: 'mini-swe-agent-1 → orchestrator-planner: analyze the Recharts v3 API surface',
     output: 'Identified: ComposedChart + custom Cell renderer for heatmap. Grid layout via CSS Grid, not Recharts ResponsiveContainer.',
     returnCode: 0,
     timestamp: 25,
   },
   {
     taskId: 'task-4',
-    step: 5,
-    command: 'write src/components/charts/Heatmap.tsx (orchestrator-planner)',
+    tool: 'edit',
+    command: 'src/components/charts/Heatmap.tsx',
     output: 'Heatmap component: 142 lines, custom color scale, tooltip, responsive via CSS Grid. All TypeScript strict.',
     returnCode: 0,
     timestamp: 28,
   },
   {
     taskId: 'task-4',
-    step: 6,
+    tool: 'bash',
     command: 'npm run typecheck && npm test -- --testPathPattern charts',
     output: 'TypeScript: 0 errors. Tests: 8 passed, 0 failed.',
     returnCode: 0,
@@ -560,23 +556,23 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 5 — trajectory-enriched
   {
     taskId: 'task-5',
-    step: 1,
-    command: '[trajectory context] Retrieved: export patterns from sprint-7 (CSV streaming, queue-based PDF)',
+    tool: 'memory',
+    command: 'Retrieved export patterns from sprint-7 (CSV streaming, queue-based PDF)',
     output: 'Enriched context: 3 prior trajectories matched. Applying CSV streaming pattern and Puppeteer PDF snapshot approach.',
     returnCode: 0,
     timestamp: 33.5,
   },
   {
     taskId: 'task-5',
-    step: 2,
-    command: 'write src/services/export.ts (with trajectory patterns)',
+    tool: 'edit',
+    command: 'src/services/export.ts',
     output: 'Export service: streaming CSV (ReadableStream), PDF snapshot (Puppeteer), REST endpoint with pagination. 89 lines.',
     returnCode: 0,
     timestamp: 35,
   },
   {
     taskId: 'task-5',
-    step: 3,
+    tool: 'bash',
     command: 'npm test -- --testPathPattern export',
     output: 'Tests: 6 passed, 0 failed. CSV: 100k rows in 2.3s. PDF: dashboard snapshot in 4.1s.',
     returnCode: 0,

@@ -1,12 +1,14 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { finishedAttempts, summarizeAttempts, taskRecord } from '../data/metrics'
-import { SAMPLE_TASK_COSTS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
+import { DemoSidebar } from '../components/DemoSidebar'
+import { GENERIC_COMMANDS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
 import { useSimulation } from '../hooks/useSimulation'
 import { DemoMissionControl } from '../views/DemoMissionControl'
 import { DemoObservability } from '../views/DemoObservability'
 import { DemoTrajectories } from '../views/DemoTrajectories'
+import { readSource } from './source'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -15,6 +17,7 @@ beforeEach(() => {
     unobserve() {}
     disconnect() {}
   })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -42,7 +45,6 @@ it('ends with one coherent set of run totals', () => {
   expect(state.totalCost).toBeCloseTo(2.2)
   expect(summary.failedCost).toBeCloseTo(0.06)
   expect(state.tasks.reduce((sum, t) => sum + t.cost, 0)).toBeCloseTo(state.totalCost)
-  for (const task of state.tasks) expect(SAMPLE_TASK_COSTS.get(task.id)).toBeCloseTo(task.cost)
   expect(state.successRate).toBeCloseTo(800 / 9)
 
   expect(state.events[state.events.length - 1].detail).toBe(
@@ -89,7 +91,7 @@ it('records commands inside their attempt, with a nonzero exit for the error', (
     const owner = attempts.find(
       a => a.taskId === c.taskId && a.startedAt <= c.timestamp && c.timestamp <= (a.endedAt ?? -1),
     )
-    expect(owner, `${c.taskId} step ${c.step}`).toBeDefined()
+    expect(owner, `${c.taskId} at ${c.timestamp}s`).toBeDefined()
     expect(c.returnCode !== 0).toBe(c.output.startsWith('ERROR'))
   }
 })
@@ -103,8 +105,8 @@ it('shows stable evidence times, true exit codes and one task 4 duration', () =>
   expect(screen.getByText(/finished at 32\.0s/)).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: /create_dashboard_visualization/ }))
-  expect(screen.getAllByText('rc=1')).toHaveLength(1)
-  expect(screen.getAllByText('rc=0')).toHaveLength(5)
+  expect(screen.getAllByText('rc=0')).toHaveLength(3)
+  expect(screen.getAllByText('failed')).toHaveLength(1)
   expect(screen.getByText('15.0s')).toBeInTheDocument()
 
   advance(27)
@@ -122,8 +124,7 @@ it('explains the finished sample and offers a replay', () => {
   const { state } = runTo(60).current
   const replay = vi.fn()
   render(<DemoMissionControl state={state} onNavigate={noop} onNewRun={replay} onApprovePlan={noop} onReadPlan={noop} />)
-  expect(screen.getByText(/8 of 8 sample tasks finished/)).toBeInTheDocument()
-  expect(screen.getByText(/1 failed attempt was recovered/)).toBeInTheDocument()
+  expect(screen.getByText(/The dashboard task failed on its first try, and a stronger agent fixed it/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Run it again' }))
   expect(replay).toHaveBeenCalledOnce()
 })
@@ -185,4 +186,103 @@ it('shows claimed work and the end of synthesis before the run completes', () =>
   view.rerender(<DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />)
   expect(screen.getByText('Sample run · Synthesis complete')).toBeInTheDocument()
   expect(screen.queryByText('Synthesizing results')).toBeNull()
+})
+
+const openTrajectory = (seconds: number, name: RegExp) => {
+  const { state } = runTo(seconds).current
+  const view = render(<DemoTrajectories state={state} />)
+  fireEvent.click(screen.getByRole('button', { name }))
+  return view
+}
+
+it('marks shell commands as commands and gives edits, escalations and memory their own label', () => {
+  const rows = [...TRAJECTORY_COMMANDS, ...GENERIC_COMMANDS]
+  for (const { tool, command } of rows) {
+    expect(/^(cat|mkdir|ls|npm) /.test(command), command).toBe(tool === 'bash')
+    expect(command).not.toMatch(/^write |^\[|\((orchestrator|with)/)
+  }
+
+  openTrajectory(60, /create_dashboard_visualization/)
+  const labels = (text: string) => screen.queryAllByText(text, { selector: 'span' }).length
+  expect([labels('bash'), labels('edit'), labels('escalation')]).toEqual([3, 2, 1])
+  expect(screen.getByText(/^mini-swe-agent-1 → orchestrator-planner: /)).toBeInTheDocument()
+  expect(screen.queryByText('rc=1')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: /add_export_functionality/ }))
+  expect([labels('bash'), labels('edit'), labels('memory')]).toEqual([1, 1, 1])
+})
+
+it('says which part of the steps the replay shows', () => {
+  openTrajectory(60, /create_dashboard_visualization/)
+  expect(screen.getByText('Step replay: 6 of 24 steps, a selection')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /add_export_functionality/ }))
+  expect(screen.getByText('Step replay: 3 of 16 steps, a selection')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /design_database_schema/ }))
+  expect(screen.getByText('Step replay: a generic sample, not the 12 steps of this task')).toBeInTheDocument()
+})
+
+it('shows no number in Trajectories that Mission Control contradicts, in any second of the run', () => {
+  const { result } = renderHook(() => useSimulation({ planPause: false }))
+  const missionView = () => (
+    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />
+  )
+  const mission = render(missionView())
+  const replay = render(<DemoTrajectories state={result.current.state} />)
+  const commands = new Set([...TRAJECTORY_COMMANDS, ...GENERIC_COMMANDS].map(c => c.command))
+
+  const missionStep = new Map<string, string>() // '31.0s' -> '9/24', as Mission Control shows it
+  const linesSeen = new Set<string>()
+  const contradictions = new Set<string>()
+
+  while (result.current.state.phase !== 'complete') {
+    advance(0.1)
+    const { elapsed, tasks } = result.current.state
+    mission.rerender(missionView())
+    const step = within(mission.container).queryByText('Step')?.querySelector('span')?.textContent
+    if (step) missionStep.set(`${elapsed.toFixed(1)}s`, step)
+
+    if (!Number.isInteger(elapsed)) continue
+    replay.rerender(<DemoTrajectories state={result.current.state} />)
+    const files = replay.container.querySelectorAll('.demo-trajectory-list button')
+    tasks.filter(t => t.status === 'done').forEach((task, i) => {
+      fireEvent.click(files[i])
+      const label = within(replay.container).getByText(/^Step replay: /)
+      const total = label.textContent!.match(/(\d+) steps/)![1]
+      if (Number(total) !== task.stepsDone) contradictions.add(`${task.id} has ${total} steps, Mission Control ${task.stepsDone}`)
+
+      // Beside its command, a line may show a time, an exit code, or the step Mission Control showed then
+      for (const line of [...label.parentElement!.children].slice(1)) {
+        const texts = [...line.firstElementChild!.querySelectorAll('span:not(:has(span))')].map(el => el.textContent!)
+        const facts = texts.filter(t => !commands.has(t)).join(' ')
+        const time = facts.match(/\d+\.\ds/)?.[0] ?? 'no time'
+        const shown = missionStep.get(time)
+        linesSeen.add(`${task.id} ${time} ${shown?.split('/')[1]}`)
+        for (const [number] of facts.replace(/\d+\.\ds|rc=\d+/g, '').matchAll(/\d+/g)) {
+          if (number !== shown?.split('/')[0]) contradictions.add(`${task.id} at ${time}: line ${number}, Mission Control ${shown}`)
+        }
+      }
+    })
+  }
+
+  // Every scripted line was compared with a real Mission Control figure for the same task
+  for (const { taskId, timestamp } of TRAJECTORY_COMMANDS) {
+    const { steps } = result.current.state.tasks.find(t => t.id === taskId)!
+    expect(linesSeen).toContain(`${taskId} ${timestamp.toFixed(1)}s ${steps}`)
+  }
+  expect([...contradictions]).toEqual([])
+})
+
+it('names the app version and the tool version, one number each', () => {
+  const sidebar = render(<DemoSidebar activeView="trajectory" onNavigate={noop} />)
+  const released = readSource('../justai/__init__.py').match(/__version__ = "(.+)"/)![1]
+  expect(screen.getAllByText(/\bv\d/).map(el => el.textContent)).toEqual([`App v${released}`])
+  sidebar.unmount()
+
+  openTrajectory(60, /create_dashboard_visualization/)
+  for (const mode of ['Post-Mortem', 'Audit']) {
+    fireEvent.click(screen.getByRole('button', { name: mode }))
+    expect(screen.getByText('Tool version')).toBeInTheDocument()
+    expect(screen.getByText('mini-swe-agent v2.2.8')).toBeInTheDocument()
+    expect(screen.queryByText('Version')).toBeNull()
+  }
 })

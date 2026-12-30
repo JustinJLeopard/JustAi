@@ -264,16 +264,9 @@ function PostMortemPanel({ task, attempts, elapsed }: {
   // Scripted commands recorded by now, or the generic sample for other tasks
   const scripted = TRAJECTORY_COMMANDS.filter(c => c.taskId === task.id)
   const isGeneric = scripted.length === 0
-  const commands: {
-    step: number
-    tool: string
-    command: string
-    output: string
-    returnCode: number
-    timestamp: number | null
-  }[] = isGeneric
+  const commands = isGeneric
     ? GENERIC_COMMANDS.map(c => ({ ...c, timestamp: null }))
-    : scripted.filter(c => c.timestamp <= elapsed).map(c => ({ ...c, tool: 'bash' }))
+    : scripted.filter(c => c.timestamp <= elapsed)
 
   const statusColor = task.status === 'done'
     ? 'var(--emerald-400)'
@@ -325,7 +318,7 @@ function PostMortemPanel({ task, attempts, elapsed }: {
           />
         )}
         <MetaTag label="Cost" value={`$${task.cost.toFixed(4)}`} color="var(--gold-300)" />
-        <MetaTag label="Version" value="2.2.8" />
+        <MetaTag label="Tool version" value="mini-swe-agent v2.2.8" />
       </div>
 
       {/* Task Description */}
@@ -344,9 +337,13 @@ function PostMortemPanel({ task, attempts, elapsed }: {
 
       {/* Command Replay */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <SectionLabel>{isGeneric ? 'Command Replay (generic sample)' : 'Command Replay'}</SectionLabel>
+        <SectionLabel>
+          {isGeneric
+            ? `Step replay: a generic sample, not the ${task.steps} steps of this task`
+            : `Step replay: ${commands.length} of ${task.steps} steps, a selection`}
+        </SectionLabel>
         {commands.map((cmd, i) => {
-          const { step: stepNum, tool, command, output: result, returnCode, timestamp } = cmd
+          const { tool, command, output: result, returnCode, timestamp } = cmd
 
           return (
             <div
@@ -363,13 +360,15 @@ function PostMortemPanel({ task, attempts, elapsed }: {
                   padding: '10px 16px', background: 'none',
                 }}
               >
-                {/* Step number */}
-                <span style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700,
-                  color: 'var(--rose-400)', minWidth: 28,
-                }}>
-                  #{stepNum}
-                </span>
+                {/* When it ran. No step number: it would contradict the running step counter. */}
+                {timestamp !== null && (
+                  <span style={{
+                    fontFamily: 'var(--font-mono)', fontSize: 10,
+                    color: 'var(--text-tertiary)', minWidth: 30, flexShrink: 0,
+                  }}>
+                    {timestamp.toFixed(1)}s
+                  </span>
+                )}
 
                 {/* Tool badge */}
                 <span style={{
@@ -392,19 +391,10 @@ function PostMortemPanel({ task, attempts, elapsed }: {
 
                 {/* Result indicator */}
                 <span style={{
-                  display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
-                  gap: 2, flexShrink: 0,
-                  fontFamily: 'var(--font-mono)', fontSize: 10,
+                  flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
+                  color: returnCode === 0 ? 'var(--emerald-400)' : 'var(--red-500)',
                 }}>
-                  <span style={{
-                    fontWeight: 600,
-                    color: returnCode === 0 ? 'var(--emerald-400)' : 'var(--red-500)',
-                  }}>
-                    rc={returnCode}
-                  </span>
-                  {timestamp !== null && (
-                    <span style={{ color: 'var(--text-tertiary)' }}>{timestamp.toFixed(1)}s</span>
-                  )}
+                  {tool === 'bash' ? `rc=${returnCode}` : returnCode === 0 ? 'ok' : 'failed'}
                 </span>
               </div>
 
@@ -616,7 +606,7 @@ function AuditPanel({ task, attempts }: { task: DemoTask | null; attempts: DemoA
           value={task.status}
           color={task.status === 'done' ? 'var(--emerald-400)' : 'var(--amber-500)'}
         />
-        <MetaTag label="Version" value="2.2.8" />
+        <MetaTag label="Tool version" value="mini-swe-agent v2.2.8" />
       </div>
 
       {/* Audit Table */}
