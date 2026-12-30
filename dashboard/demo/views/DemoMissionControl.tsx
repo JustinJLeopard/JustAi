@@ -430,7 +430,7 @@ export function DemoMissionControl({ state, onNavigate, onNewRun, onApprovePlan,
             <button type="button" onClick={onApprovePlan}>Yes, go</button>
             <span>{readingPlan ? 'Countdown paused while the plan is open.' : 'The demo goes on if you don’t click.'}</span>
             <details open={readingPlan} onToggle={event => onReadPlan(event.currentTarget.open)}>
-              <summary>Sample plan ({state.tasks.length} tasks)</summary>
+              <summary>{readingPlan ? 'Hide the plan' : 'Show the plan'}</summary>
               <ol>{state.tasks.map(task => (
                 <li key={task.id}>
                   <div className="demo-plan-task-price">

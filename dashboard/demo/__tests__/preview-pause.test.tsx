@@ -33,11 +33,12 @@ it('shows a folded sample plan and accepts the visitor’s yes', () => {
   }
   render(<Mission />)
   advance(2000)
-  const plan = screen.getByText('Sample plan (8 tasks)', { selector: 'summary' })
+  const plan = screen.getByText('Show the plan', { selector: 'summary' })
   expect(plan.parentElement).not.toHaveAttribute('open')
   fireEvent.click(plan)
   fireEvent(plan.parentElement!, new Event('toggle'))
   expect(plan.parentElement).toHaveAttribute('open')
+  expect(plan).toHaveTextContent('Hide the plan')
   expect(within(plan.parentElement!).getAllByRole('listitem')).toHaveLength(8)
   expect(within(plan.parentElement!).getByText('Sample total $2.20')).toBeInTheDocument()
   expect(within(plan.parentElement!).getByText('$0.64')).toBeInTheDocument()
