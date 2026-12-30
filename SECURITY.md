@@ -12,14 +12,14 @@ Include the affected commit, file path, reproduction steps, and any evidence nee
 
 This repository contains historical commits with credentials that were committed before the current public-release cleanup. Those credentials are not present in the current tree.
 
-None of them works any more:
+We checked their status on December 29, 2026:
 
 | Credential class | Status |
 | --- | --- |
-| Hosted memory/API service key | Refused by the provider, checked December 29, 2026 |
-| Model-router API key | Refused by the provider, checked December 29, 2026 |
-| Messaging bot token | Revoked and checked December 29, 2026. It still worked until that day |
-| Local model-proxy key | Only ever opened a program on the author's own computer |
+| Hosted memory/API service key | Refused by the provider |
+| Model-router API key | Refused by the provider |
+| Messaging bot token | Revoked that day, then refused by the provider. It had still worked until then |
+| Local model-proxy key | Configured for a local proxy, which was not running when checked |
 
 An earlier version of this page said that all of them had been confirmed inert before the repository was made public. That was not true for the messaging bot token.
 
