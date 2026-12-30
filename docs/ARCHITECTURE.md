@@ -1,6 +1,6 @@
-# JustAi Architecture
+# JustAI Architecture
 
-JustAi is a thin project-orchestration control plane around safe-mini, the substrate that makes mini-swe-agent's bash-action loop trustworthy on private repos.
+JustAI is a thin project-orchestration control plane around safe-mini, the substrate that makes mini-swe-agent's bash-action loop trustworthy on private repos.
 
 This document describes the post-amputation architecture. It does not describe the original v1.0.0 delegation stack.
 
@@ -13,7 +13,7 @@ Orchestrator
 Human / agent operator
         |
         v
-JustAi control plane
+JustAI control plane
   - classify intent
   - decompose goal into chunks
   - review plan quality
@@ -42,7 +42,7 @@ The control plane should stay small enough to reason about. The substrate should
 
 ### 1. Scope
 
-Scope lives in JustAi.
+Scope lives in JustAI.
 
 `justai.scope_planner` turns a goal into bounded tasks with success criteria, dependencies, risk labels, and target agent hints. `justai.reviewer` checks whether the plan is coherent. `justai.checkpoint` applies R0-R3 gates before anything is allowed to run.
 
@@ -53,7 +53,7 @@ The long-term job of this layer is to predict both budgets:
 
 ### 2. Substrate
 
-Substrate lives in the separate safe-mini repository. JustAi does not yet import or invoke it.
+Substrate lives in the separate safe-mini repository. JustAI does not yet import or invoke it.
 
 The substrate is the load-bearing runtime around a mini-swe-agent-style loop:
 
@@ -64,26 +64,26 @@ The substrate is the load-bearing runtime around a mini-swe-agent-style loop:
 - command/path guard: denylisted commands and sensitive paths
 - incident artifact: full transcript saved for audit
 
-JustAi should consume this as an imported dependency, not own it forever.
+JustAI should consume this as an imported dependency, not own it forever.
 
 ### 3. Guardrails And Classifier
 
 Guardrails and failure classification also belong in safe-mini.
 
-JustAi needs structured failure information from the runner so it can decide whether to re-scope, retry, escalate, or stop. That means the runtime should report failure class, trajectory, budget usage, and relevant incident artifacts in its `RunResult`.
+JustAI needs structured failure information from the runner so it can decide whether to re-scope, retry, escalate, or stop. That means the runtime should report failure class, trajectory, budget usage, and relevant incident artifacts in its `RunResult`.
 
 ## Three Repos
 
 | Repo | Responsibility |
 | --- | --- |
 | `safe-mini` | Runtime foundation and public substrate API. |
-| `JustAi` | Project orchestration, chunk sizing, checkpoints, dashboard, synthesis. |
+| `JustAI` | Project orchestration, chunk sizing, checkpoints, dashboard, synthesis. |
 | `local-resident` | Local experiment driver for private benchmark slices and calibration data. |
 
 Planned dependency graph:
 
 ```text
-JustAi -----------+
+JustAI -----------+
                   +--> safe-mini
 local-resident ---+
 ```
@@ -92,7 +92,7 @@ Planned ship sequence:
 
 - Phase A: consumers pin `safe-mini @ git+https://github.com/JustinJLeopard/safe-mini.git@...`.
 - Phase B: safe-mini publishes to PyPI and consumers use a version pin.
-- Current state: the safe-mini repo exists and has its own validation evidence, but JustAi has no pinned dependency or concrete runner integration. The local and delegated execution modes therefore fail closed.
+- Current state: the safe-mini repo exists and has its own validation evidence, but JustAI has no pinned dependency or concrete runner integration. The local and delegated execution modes therefore fail closed.
 
 ## Current Repo Layout
 
@@ -147,7 +147,7 @@ safe-mini should report failure classes rather than a single generic failure sta
 - `safety-violation`
 - `action-protocol-violation`
 
-These classes come from the safe-mini substrate architecture memory. JustAi should use them to choose the next orchestration move. For example, budget exhaustion implies a different fix than a safety violation.
+These classes come from the safe-mini substrate architecture memory. JustAI should use them to choose the next orchestration move. For example, budget exhaustion implies a different fix than a safety violation.
 
 ## Two Budgets
 
@@ -187,7 +187,7 @@ No execution mode is a live backend right now. Local mode stays exposed only as 
 
 The live architectural boundary is the control-plane / substrate split:
 
-- JustAi owns project orchestration, chunk sizing, checkpoints, dashboards, and synthesis.
+- JustAI owns project orchestration, chunk sizing, checkpoints, dashboards, and synthesis.
 - safe-mini owns the bash-action runner, executor policy, observation policy, worktree isolation, guards, incident artifacts, trajectory recording, ledger, and failure classifier.
 - local-resident owns the private benchmark and calibration loop that proves whether the orchestration layer adds value.
 
@@ -195,7 +195,7 @@ Historical sprint-era designs now live under `docs/archive/` when they are still
 
 ## Migration Plan
 
-When JustAi integrates safe-mini, remove or replace the remaining local placeholders and bind these pieces to the substrate's public API:
+When JustAI integrates safe-mini, remove or replace the remaining local placeholders and bind these pieces to the substrate's public API:
 
 - runner loop and action protocol
 - executor policy types
@@ -209,15 +209,15 @@ When JustAi integrates safe-mini, remove or replace the remaining local placehol
 - canonical `Chunk`, `Budget`, `RunResult`, `FailureClass`, `ObservationPolicy`, and `ExecutorPolicy` types
 - `AgentRunner` Protocol/ABC
 
-TBD post-JustAi-closure:
+TBD post-JustAI-closure:
 
-- whether JustAi keeps a temporary local Protocol stub in Chunk F
-- exact split between JustAi's current `trajectory.py`/`ledger.py` and safe-mini's canonical versions
+- whether JustAI keeps a temporary local Protocol stub in Chunk F
+- exact split between JustAI's current `trajectory.py`/`ledger.py` and safe-mini's canonical versions
 - whether safe-mini ships benchmark fixtures or leaves all benchmark data to local-resident
 
 ## Design Rules
 
-- Keep JustAi honest about what exists today.
+- Keep JustAI honest about what exists today.
 - Do not reintroduce removed backends as documentation promises.
-- Keep safe-mini generic; it should not know JustAi-specific dashboards, Discord, auth, or learning aggregation.
+- Keep safe-mini generic; it should not know JustAI-specific dashboards, Discord, auth, or learning aggregation.
 - Keep local-resident focused on experiment generation and calibration, not orchestration.

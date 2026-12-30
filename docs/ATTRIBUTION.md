@@ -1,6 +1,6 @@
-# JustAi Attribution & Licenses
+# JustAI Attribution & Licenses
 
-JustAi is built on open-source infrastructure from the Python, frontend, observability, and software-automation ecosystems.
+JustAI is built on open-source infrastructure from the Python, frontend, observability, and software-automation ecosystems.
 
 ## Core Dependencies
 
@@ -9,17 +9,17 @@ JustAi is built on open-source infrastructure from the Python, frontend, observa
 - **By:** SWE-agent team, Princeton University & Stanford University
 - **Repository:** https://github.com/SWE-agent/mini-swe-agent
 - **License:** MIT
-- **Role in JustAi:** Reference bash-action agent loop. JustAi plans around this execution style; `safe-mini` is the intended local substrate boundary.
+- **Role in JustAI:** Reference bash-action agent loop. JustAI plans around this execution style; `safe-mini` is the intended local substrate boundary.
 
 ### Model Routing Proxy
 
 - **License:** MIT
-- **Role in JustAi:** Local model-routing proxy for intent, planning, and review calls.
+- **Role in JustAI:** Local model-routing proxy for intent, planning, and review calls.
 
 ### Observability Client
 
 - **License:** MIT
-- **Role in JustAi:** Optional tracing for cost, latency, and quality telemetry.
+- **Role in JustAI:** Optional tracing for cost, latency, and quality telemetry.
 
 ## Frontend Dependencies
 
@@ -41,4 +41,4 @@ JustAi is built on open-source infrastructure from the Python, frontend, observa
 
 ## Research Foundation
 
-The current JustAi architecture is informed by local-execution substrate research and the control-plane split described in the README.
+The current JustAI architecture is informed by local-execution substrate research and the control-plane split described in the README.
