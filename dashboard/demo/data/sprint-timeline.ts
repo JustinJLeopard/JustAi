@@ -493,20 +493,19 @@ export const TASK_LABELS: Record<string, string> = {
 // ── Generic Commands (tasks without their own replay) ──────────────────────────────────────────────
 
 export const GENERIC_COMMANDS: Omit<TrajectoryCommand, 'taskId' | 'timestamp'>[] = [
-  { step: 1, tool: 'bash', command: 'ls -la src/', output: '', returnCode: 0 },
-  { step: 2, tool: 'bash', command: 'cat package.json', output: '', returnCode: 0 },
-  { step: 3, tool: 'edit', command: 'src/module.ts', output: '', returnCode: 0 },
-  { step: 4, tool: 'bash', command: 'npm test -- --testPathPattern module', output: '', returnCode: 0 },
+  { tool: 'bash', command: 'ls -la src/', output: '', returnCode: 0 },
+  { tool: 'bash', command: 'cat package.json', output: '', returnCode: 0 },
+  { tool: 'edit', command: 'src/module.ts', output: '', returnCode: 0 },
+  { tool: 'bash', command: 'npm test -- --testPathPattern module', output: '', returnCode: 0 },
 ]
 
 // ── Trajectory Commands (mock replay data) ───────────────────────────────────
-// A selection: `step` is the position among all of the task's steps, so numbers skip.
+// A selection of each task's steps, in the order they ran.
 
 export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 4 — failed attempt on mini-swe
   {
     taskId: 'task-4',
-    step: 1,
     tool: 'bash',
     command: 'cat package.json | jq ".dependencies"',
     output: '{ "react": "^18.3.0", "recharts": "^3.8.1", "lucide-react": "^0.469.0" }',
@@ -515,7 +514,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 2,
     tool: 'bash',
     command: 'mkdir -p src/components/charts && touch src/components/charts/{LineChart,BarChart,Heatmap,KPICard}.tsx',
     output: '',
@@ -524,7 +522,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 8,
     tool: 'edit',
     command: 'src/components/charts/Heatmap.tsx',
     output: 'ERROR: Context window exceeded — Recharts v3 ResponsiveContainer + custom heatmap requires 48k tokens',
@@ -534,7 +531,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 4 — successful attempt on orchestrator
   {
     taskId: 'task-4',
-    step: 9,
     tool: 'escalation',
     command: 'mini-swe-agent-1 → orchestrator-planner: analyze the Recharts v3 API surface',
     output: 'Identified: ComposedChart + custom Cell renderer for heatmap. Grid layout via CSS Grid, not Recharts ResponsiveContainer.',
@@ -543,7 +539,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 15,
     tool: 'edit',
     command: 'src/components/charts/Heatmap.tsx',
     output: 'Heatmap component: 142 lines, custom color scale, tooltip, responsive via CSS Grid. All TypeScript strict.',
@@ -552,7 +547,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-4',
-    step: 24,
     tool: 'bash',
     command: 'npm run typecheck && npm test -- --testPathPattern charts',
     output: 'TypeScript: 0 errors. Tests: 8 passed, 0 failed.',
@@ -562,7 +556,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   // Task 5 — trajectory-enriched
   {
     taskId: 'task-5',
-    step: 1,
     tool: 'memory',
     command: 'Retrieved export patterns from sprint-7 (CSV streaming, queue-based PDF)',
     output: 'Enriched context: 3 prior trajectories matched. Applying CSV streaming pattern and Puppeteer PDF snapshot approach.',
@@ -571,7 +564,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-5',
-    step: 7,
     tool: 'edit',
     command: 'src/services/export.ts',
     output: 'Export service: streaming CSV (ReadableStream), PDF snapshot (Puppeteer), REST endpoint with pagination. 89 lines.',
@@ -580,7 +572,6 @@ export const TRAJECTORY_COMMANDS: TrajectoryCommand[] = [
   },
   {
     taskId: 'task-5',
-    step: 16,
     tool: 'bash',
     command: 'npm test -- --testPathPattern export',
     output: 'Tests: 6 passed, 0 failed. CSV: 100k rows in 2.3s. PDF: dashboard snapshot in 4.1s.',

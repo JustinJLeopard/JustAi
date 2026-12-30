@@ -343,7 +343,7 @@ function PostMortemPanel({ task, attempts, elapsed }: {
             : `Step replay: ${commands.length} of ${task.steps} steps, a selection`}
         </SectionLabel>
         {commands.map((cmd, i) => {
-          const { step: stepNum, tool, command, output: result, returnCode, timestamp } = cmd
+          const { tool, command, output: result, returnCode, timestamp } = cmd
 
           return (
             <div
@@ -360,13 +360,15 @@ function PostMortemPanel({ task, attempts, elapsed }: {
                   padding: '10px 16px', background: 'none',
                 }}
               >
-                {/* Step number */}
-                <span style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700,
-                  color: 'var(--rose-400)', minWidth: 28,
-                }}>
-                  #{stepNum}
-                </span>
+                {/* When it ran. No step number: it would contradict the running step counter. */}
+                {timestamp !== null && (
+                  <span style={{
+                    fontFamily: 'var(--font-mono)', fontSize: 10,
+                    color: 'var(--text-tertiary)', minWidth: 30, flexShrink: 0,
+                  }}>
+                    {timestamp.toFixed(1)}s
+                  </span>
+                )}
 
                 {/* Tool badge */}
                 <span style={{
@@ -389,19 +391,10 @@ function PostMortemPanel({ task, attempts, elapsed }: {
 
                 {/* Result indicator */}
                 <span style={{
-                  display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
-                  gap: 2, flexShrink: 0,
-                  fontFamily: 'var(--font-mono)', fontSize: 10,
+                  flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600,
+                  color: returnCode === 0 ? 'var(--emerald-400)' : 'var(--red-500)',
                 }}>
-                  <span style={{
-                    fontWeight: 600,
-                    color: returnCode === 0 ? 'var(--emerald-400)' : 'var(--red-500)',
-                  }}>
-                    {tool === 'bash' ? `rc=${returnCode}` : returnCode === 0 ? 'ok' : 'failed'}
-                  </span>
-                  {timestamp !== null && (
-                    <span style={{ color: 'var(--text-tertiary)' }}>{timestamp.toFixed(1)}s</span>
-                  )}
+                  {tool === 'bash' ? `rc=${returnCode}` : returnCode === 0 ? 'ok' : 'failed'}
                 </span>
               </div>
 

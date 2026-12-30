@@ -188,7 +188,7 @@ export function DemoSidebar({ activeView, onNavigate, counts, open = false }: De
               lineHeight: 1,
             }}
           >
-            JUSTAI
+            JustAI
           </span>
           <span
             style={{

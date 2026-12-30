@@ -1,9 +1,9 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { finishedAttempts, summarizeAttempts, taskRecord } from '../data/metrics'
 import { DemoSidebar } from '../components/DemoSidebar'
-import { GENERIC_COMMANDS, INITIAL_TASKS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
+import { GENERIC_COMMANDS, TRAJECTORY_COMMANDS } from '../data/sprint-timeline'
 import { useSimulation } from '../hooks/useSimulation'
 import { DemoMissionControl } from '../views/DemoMissionControl'
 import { DemoObservability } from '../views/DemoObservability'
@@ -91,7 +91,7 @@ it('records commands inside their attempt, with a nonzero exit for the error', (
     const owner = attempts.find(
       a => a.taskId === c.taskId && a.startedAt <= c.timestamp && c.timestamp <= (a.endedAt ?? -1),
     )
-    expect(owner, `${c.taskId} step ${c.step}`).toBeDefined()
+    expect(owner, `${c.taskId} at ${c.timestamp}s`).toBeDefined()
     expect(c.returnCode !== 0).toBe(c.output.startsWith('ERROR'))
   }
 })
@@ -212,20 +212,64 @@ it('marks shell commands as commands and gives edits, escalations and memory the
   expect([labels('bash'), labels('edit'), labels('memory')]).toEqual([1, 1, 1])
 })
 
-it('says which part of the steps the replay shows, with step numbers that fit', () => {
+it('says which part of the steps the replay shows', () => {
   openTrajectory(60, /create_dashboard_visualization/)
   expect(screen.getByText('Step replay: 6 of 24 steps, a selection')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /add_export_functionality/ }))
   expect(screen.getByText('Step replay: 3 of 16 steps, a selection')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /design_database_schema/ }))
   expect(screen.getByText('Step replay: a generic sample, not the 12 steps of this task')).toBeInTheDocument()
+})
 
-  for (const task of INITIAL_TASKS) {
-    const steps = TRAJECTORY_COMMANDS.filter(c => c.taskId === task.id).map(c => c.step)
-    if (steps.length === 0) continue
-    expect(steps).toEqual([...new Set(steps)].sort((a, b) => a - b))
-    expect(steps[steps.length - 1]).toBe(task.steps)
+it('shows no number in Trajectories that Mission Control contradicts, in any second of the run', () => {
+  const { result } = renderHook(() => useSimulation({ planPause: false }))
+  const missionView = () => (
+    <DemoMissionControl state={result.current.state} onNavigate={noop} onNewRun={noop} onApprovePlan={noop} onReadPlan={noop} />
+  )
+  const mission = render(missionView())
+  const replay = render(<DemoTrajectories state={result.current.state} />)
+  const commands = new Set([...TRAJECTORY_COMMANDS, ...GENERIC_COMMANDS].map(c => c.command))
+
+  const missionStep = new Map<string, string>() // '31.0s' -> '9/24', as Mission Control shows it
+  const linesSeen = new Set<string>()
+  const contradictions = new Set<string>()
+
+  while (result.current.state.phase !== 'complete') {
+    advance(0.1)
+    const { elapsed, tasks } = result.current.state
+    mission.rerender(missionView())
+    const step = within(mission.container).queryByText('Step')?.querySelector('span')?.textContent
+    if (step) missionStep.set(`${elapsed.toFixed(1)}s`, step)
+
+    if (!Number.isInteger(elapsed)) continue
+    replay.rerender(<DemoTrajectories state={result.current.state} />)
+    const files = replay.container.querySelectorAll('.demo-trajectory-list button')
+    tasks.filter(t => t.status === 'done').forEach((task, i) => {
+      fireEvent.click(files[i])
+      const label = within(replay.container).getByText(/^Step replay: /)
+      const total = label.textContent!.match(/(\d+) steps/)![1]
+      if (Number(total) !== task.stepsDone) contradictions.add(`${task.id} has ${total} steps, Mission Control ${task.stepsDone}`)
+
+      // Beside its command, a line may show a time, an exit code, or the step Mission Control showed then
+      for (const line of [...label.parentElement!.children].slice(1)) {
+        const texts = [...line.firstElementChild!.querySelectorAll('span:not(:has(span))')].map(el => el.textContent!)
+        const facts = texts.filter(t => !commands.has(t)).join(' ')
+        const time = facts.match(/\d+\.\ds/)?.[0] ?? 'no time'
+        const shown = missionStep.get(time)
+        linesSeen.add(`${task.id} ${time} ${shown?.split('/')[1]}`)
+        for (const [number] of facts.replace(/\d+\.\ds|rc=\d+/g, '').matchAll(/\d+/g)) {
+          if (number !== shown?.split('/')[0]) contradictions.add(`${task.id} at ${time}: line ${number}, Mission Control ${shown}`)
+        }
+      }
+    })
   }
+
+  // Every scripted line was compared with a real Mission Control figure for the same task
+  for (const { taskId, timestamp } of TRAJECTORY_COMMANDS) {
+    const { steps } = result.current.state.tasks.find(t => t.id === taskId)!
+    expect(linesSeen).toContain(`${taskId} ${timestamp.toFixed(1)}s ${steps}`)
+  }
+  expect([...contradictions]).toEqual([])
 })
 
 it('names the app version and the tool version, one number each', () => {

@@ -149,7 +149,6 @@ export interface TaskRecord {
 
 export interface TrajectoryCommand {
   taskId: string
-  step: number
   tool: 'bash' | 'edit' | 'escalation' | 'memory' // only 'bash' is a shell command
   command: string
   output: string

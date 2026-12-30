@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DemoSidebar } from '../components/DemoSidebar'
+import { WritingPage } from '../views/WritingPage'
 import html from '../../index.html?raw'
 import article from '../../public/writing.html?raw'
 import { readSource } from './source'
@@ -141,5 +142,25 @@ describe('demo theme preference', () => {
   it.each([['article', article], ['fallback', readSource('demo/styles/writing.css')]])('gives the Writing %s a light palette', (_name, styles) => {
     const light = styles.match(/\[data-theme="light"\][^{]*\{([^}]*)\}/)?.[1]
     for (const token of ['--rose-400', '--gold-300', '--emerald-400']) expect(light).toContain(`${token}:`)
+  })
+})
+
+describe('demo wording', () => {
+  it('writes the name JustAI wherever a visitor reads it', () => {
+    const { container } = renderSidebar()
+    expect(screen.getByText('JustAI')).toBeInTheDocument()
+    for (const text of [container.textContent, html, article]) {
+      expect(text).toContain('JustAI')
+      expect(text).not.toMatch(/JustAi|JUSTAI/)
+    }
+  })
+
+  it('tells the same note in the Writing article and its fallback', () => {
+    const served = new DOMParser().parseFromString(article, 'text/html').querySelector('article')!
+    const { container } = render(<WritingPage />)
+    const words = (el: Element) => [...el.querySelectorAll('p, h1, h2')].map(p => p.textContent)
+    expect(words(container.querySelector('article')!)).toEqual(words(served))
+    expect(words(served)[0]).toBe('Field note - May 1, 2026 · reviewed December 2026')
+    expect(container.querySelector('.writing-brand')).toHaveTextContent('JustAI')
   })
 })
